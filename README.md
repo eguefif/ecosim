@@ -13,20 +13,24 @@ Ecosim is a website that provides economic simulators for high school teachers a
     - [x] broadcast when liveview is down to all clients execept liveview
     - [x] Upon receiving a message, get sim info in market_live.ex
     - [x] Upon receiving a message, get participants list to display
+    - [ ] Add a check with monitoring connected users in simserver: we should not be able to connect
+            the same user twice.
     - [ ] When user start joining
         - [x] Add the name to the sim participant list
-        - [ ]  redirect to market_sim\[id]
+        - [x]  redirect to market_sim\[id]
             - [x] Subscribe to sim event
             - [x] Upon message, get info
             - [x] In prep, show a message asking to wait
             - [x] In result, show a message asking to see the main screen
-            - [ ] In sim, display the role, a form to offer a price, a list of counterpar role offers
-            - [ ] Click on a price, scale up the card, show a take offer button
-            - [ ] Show others same role offers
-            - [ ] Show transactions
-            - [ ] When not on the active list, disable the form
-            - [ ] Show the period index number
+            - [x] In sim, display the role, a form to offer a price, a list of counterpar role offers
+            - [x] Show offers and transaction
+            - [x] Make input and offer button add a new offer
+            - [x] Click on a price, scale up the card, show a take offer button
+            - [x] Show the period index number
     - [x] Monitor participant's liveviews to remove them when waiting for participants. Then we should just ignore in sim.
+- [ ] Result, show tabs, 
+    - [ ] one with raw data and a download button,
+    - [ ] One with graph
 
 
 ### Join Code handling
