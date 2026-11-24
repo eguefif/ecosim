@@ -48,11 +48,11 @@ defmodule Ecosim.Sim.SimServer do
   @doc """
   Returns true if the simulation id matches an existing simulation.
   """
-  @spec simulation?(sim_id()) :: boolean()
+  @spec simulation?(sim_id()) :: :ok | {:error, :no_simulation}
   def simulation?(id) do
     case Registry.lookup(Ecosim.SimulationsRegistry, id) do
-      [_] -> true
-      [] -> false
+      [_] -> :ok
+      [] -> {:error, :no_simulation}
     end
   end
 
@@ -63,7 +63,8 @@ defmodule Ecosim.Sim.SimServer do
 
   See `Ecosim.Sim.SimManager.add_participants/2`.
   """
-  @spec add_participants_to_simulation(sim_id(), [String.t()]) :: :ok
+  @spec add_participants_to_simulation(sim_id(), [String.t()]) ::
+          :ok | {:error, :participant_already_present}
   def add_participants_to_simulation(id, participants) do
     GenServer.call(via(id), {:add_participants, participants})
   end
@@ -76,7 +77,8 @@ defmodule Ecosim.Sim.SimServer do
 
   See `Ecosim.Sim.SimManager.add_participant/2`.
   """
-  @spec add_participant_to_simulation(sim_id(), String.t()) :: :ok
+  @spec add_participant_to_simulation(sim_id(), String.t()) ::
+          :ok | {:error, :participant_already_present}
   def add_participant_to_simulation(id, name) do
     GenServer.call(via(id), {:add_participant, name})
   end
@@ -281,13 +283,25 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   def handle_call({:add_participants, participants}, _from, state) do
-    broadcast(:new_participants, state)
-    {:reply, :ok, SimManager.add_participants(state, participants)}
+    case SimManager.add_participant(state, participants) do
+      {:error, error} ->
+        {:reply, {:error, error}, state}
+
+      state ->
+        broadcast(:new_participants, state)
+        {:reply, :ok, state}
+    end
   end
 
   def handle_call({:add_participant, participant}, _from, state) do
-    broadcast(:new_participants, state)
-    {:reply, :ok, SimManager.add_participant(state, participant)}
+    case SimManager.add_participant(state, participant) do
+      {:error, error} ->
+        {:reply, {:error, error}, state}
+
+      state ->
+        broadcast(:new_participants, state)
+        {:reply, :ok, state}
+    end
   end
 
   def handle_call({:set_participants, participants}, _from, state) do

@@ -15,7 +15,7 @@ defmodule Ecosim.Sim.SimManager do
   defstruct participants: [],
             id: nil,
             type: nil,
-            sim_state: %{},
+            sim_state: nil,
             simulation_liveview: nil,
             participants_liveviews: nil,
             mode: nil,
@@ -25,7 +25,7 @@ defmodule Ecosim.Sim.SimManager do
           participants: [String.t()],
           id: integer() | nil,
           type: atom() | nil,
-          sim_state: map(),
+          sim_state: Ecosim.Sim.SimulationProtocol.t() | nil,
           mode: atom() | nil,
           simulation_liveview: %{ref: reference(), pid: pid()} | nil,
           participants_liveviews: [%{ref: reference(), pid: pid(), name: String.t()}] | nil,
@@ -269,9 +269,17 @@ defmodule Ecosim.Sim.SimManager do
 
   @doc """
   Call the simulation update function.
+
+  Returns `{:error, :simulation_not_created}` until `create_simulation/1` has
+  been called.
   """
   @spec update(t(), atom(), map()) :: t() | {:error, atom()}
-  def update(%__MODULE__{} = sim, command, params \\ %{}) do
+  def update(sim, command, params \\ %{})
+
+  def update(%__MODULE__{sim_state: nil}, _command, _params),
+    do: {:error, :simulation_not_created}
+
+  def update(%__MODULE__{} = sim, command, params) do
     case Ecosim.Sim.SimulationProtocol.update(sim.sim_state, command, params) do
       {:ok, sim_state} -> %{sim | sim_state: sim_state}
       {:error, msg} -> {:error, msg}
@@ -280,8 +288,13 @@ defmodule Ecosim.Sim.SimManager do
 
   @doc """
   Call the simulation info function.
+
+  Until `create_simulation/1` has been called, returns `%{step: :preparation}`
+  so participants who join early see the waiting screen.
   """
   @spec info(t()) :: map()
+  def info(%__MODULE__{sim_state: nil}), do: %{step: :preparation}
+
   def info(%__MODULE__{} = sim) do
     Ecosim.Sim.SimulationProtocol.info(sim.sim_state)
   end

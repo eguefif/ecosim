@@ -33,7 +33,6 @@ defmodule EcosimWeb.SimLive.MarketLive do
         info={@info}
         result_tab={@result_tab}
       />
-      <!-- {inspect(@info)} -->
     </Layouts.app>
     """
   end
