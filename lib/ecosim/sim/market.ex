@@ -66,6 +66,7 @@ defmodule Ecosim.Sim.Market do
 
   @type result_info() :: %{
           step: :result,
+          transactions: list(),
           market_plot: list(),
           price_per_transaction_plot: list(),
           transactions_per_period_plot: list()
@@ -412,6 +413,7 @@ defmodule Ecosim.Sim.Market do
     def info(%@for{step: :result} = market) do
       %{
         step: market.step,
+        transactions: transactions_per_period(market),
         market_plot: market_plot_data(market),
         price_per_transaction_plot: price_per_transaction_plot(market),
         transactions_per_period_plot: transaction_per_period_plot_data(market)
@@ -433,6 +435,14 @@ defmodule Ecosim.Sim.Market do
         end)
 
       %{market | periods: periods}
+    end
+
+    @spec transactions_per_period(@for.t()) :: list()
+    defp transactions_per_period(%@for{} = market) do
+      market.periods
+      |> Enum.with_index(fn entry, idx ->
+        {idx, Period.info(entry) |> Map.get(:transactions)}
+      end)
     end
 
     @spec market_plot_data(@for.t()) :: [list()]

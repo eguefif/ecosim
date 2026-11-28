@@ -31,6 +31,7 @@ defmodule EcosimWeb.SimLive.MarketLive do
       <Results.result
         :if={@info.step == :result}
         info={@info}
+        result_tab={@result_tab}
       />
       <!-- {inspect(@info)} -->
     </Layouts.app>
@@ -71,6 +72,7 @@ defmodule EcosimWeb.SimLive.MarketLive do
      socket
      |> assign(:client_info, SimLog.client_info(socket))
      |> assign(:sim_id, sim_id)
+     |> assign(:result_tab, :raw)
      |> assign(:mode, SimServer.mode(sim_id))
      |> assign(:info, SimServer.info(sim_id))
      |> assign(:market_model, 1)
@@ -264,7 +266,11 @@ defmodule EcosimWeb.SimLive.MarketLive do
       mode: socket.assigns.mode
     )
 
-    {:noreply, assign(socket, :step, :result) |> assign(:info, info)}
+    {:noreply, assign(socket, :step, :result) |> assign(:info, info) |> assign(:result_tab, :raw)}
+  end
+
+  def handle_event("click-tab", %{"tab" => tab}, socket) when tab in ["raw", "graphs"] do
+    {:noreply, assign(socket, :result_tab, String.to_existing_atom(tab))}
   end
 
   # handle_info ********************************
