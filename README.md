@@ -28,9 +28,10 @@ Ecosim is a website that provides economic simulators for high school teachers a
             - [x] Click on a price, scale up the card, show a take offer button
             - [x] Show the period index number
     - [x] Monitor participant's liveviews to remove them when waiting for participants. Then we should just ignore in sim.
-- [ ] Result, show tabs, 
-    - [ ] one with raw data and a download button,
-    - [ ] One with graph
+- [x] Result, show tabs, 
+    - [x] one with raw data and a download button,
+    - [x] One with graph
+    - [x] Adapts results page for mobile display
 
 
 ### Join Code handling
