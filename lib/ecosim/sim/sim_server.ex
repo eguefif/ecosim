@@ -48,11 +48,11 @@ defmodule Ecosim.Sim.SimServer do
   @doc """
   Returns true if the simulation id matches an existing simulation.
   """
-  @spec simulation?(sim_id()) :: boolean()
+  @spec simulation?(sim_id()) :: :ok | {:error, :no_simulation}
   def simulation?(id) do
     case Registry.lookup(Ecosim.SimulationsRegistry, id) do
-      [_] -> true
-      [] -> false
+      [_] -> :ok
+      [] -> {:error, :no_simulation}
     end
   end
 
@@ -63,7 +63,8 @@ defmodule Ecosim.Sim.SimServer do
 
   See `Ecosim.Sim.SimManager.add_participants/2`.
   """
-  @spec add_participants_to_simulation(sim_id(), [String.t()]) :: :ok
+  @spec add_participants_to_simulation(sim_id(), [String.t()]) ::
+          :ok | {:error, :participant_already_present}
   def add_participants_to_simulation(id, participants) do
     GenServer.call(via(id), {:add_participants, participants})
   end
@@ -76,7 +77,8 @@ defmodule Ecosim.Sim.SimServer do
 
   See `Ecosim.Sim.SimManager.add_participant/2`.
   """
-  @spec add_participant_to_simulation(sim_id(), String.t()) :: :ok
+  @spec add_participant_to_simulation(sim_id(), String.t()) ::
+          :ok | {:error, :participant_already_present}
   def add_participant_to_simulation(id, name) do
     GenServer.call(via(id), {:add_participant, name})
   end
@@ -89,7 +91,7 @@ defmodule Ecosim.Sim.SimServer do
 
   See `Ecosim.Sim.SimManager.set_participants/2`.
   """
-  @spec set_participants(sim_id(), [String.t()]) :: :ok
+  @spec set_participants(sim_id(), [String.t()]) :: :ok | {:error, :participant_already_present}
   def set_participants(id, participants) do
     GenServer.call(via(id), {:set_participants, participants})
   end
@@ -281,19 +283,36 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   def handle_call({:add_participants, participants}, _from, state) do
-    broadcast(:new_participants, state)
-    {:reply, :ok, SimManager.add_participants(state, participants)}
+    case SimManager.add_participant(state, participants) do
+      {:error, error} ->
+        {:reply, {:error, error}, state}
+
+      state ->
+        broadcast(:new_participants, state)
+        {:reply, :ok, state}
+    end
   end
 
   def handle_call({:add_participant, participant}, _from, state) do
-    broadcast(:new_participants, state)
-    {:reply, :ok, SimManager.add_participant(state, participant)}
+    case SimManager.add_participant(state, participant) do
+      {:error, error} ->
+        {:reply, {:error, error}, state}
+
+      state ->
+        broadcast(:new_participants, state)
+        {:reply, :ok, state}
+    end
   end
 
   def handle_call({:set_participants, participants}, _from, state) do
-    state = SimManager.set_participants(state, participants)
-    broadcast(:new_participants, state)
-    {:reply, :ok, state}
+    case SimManager.set_participants(state, participants) do
+      {:error, error} ->
+        {:reply, {:error, error}, state}
+
+      state ->
+        broadcast(:new_participants, state)
+        {:reply, :ok, state}
+    end
   end
 
   def handle_call(:join_code, _from, state) do
@@ -379,18 +398,18 @@ defmodule Ecosim.Sim.SimServer do
     {:stop, :monitored_liveview_stoped, state}
   end
 
-  # We want to unlist the participants who's liveview's has stoped.
-  def handle_info(
-        {:DOWN, ref, :process, _, _},
-        %SimManager{participants_liveviews: liveviews} = state
-      ) do
-    state =
-      if Enum.any?(liveviews, &(&1.ref == ref)) do
+  # A participant's LiveView stopped: unlist the participant, unless another
+  # LiveView with the same name (e.g. after a refresh) is still monitored.
+  # Unknown refs (stale monitors) are ignored.
+  def handle_info({:DOWN, ref, :process, _, _}, %SimManager{} = state) do
+    case SimManager.remove_participant_from_ref(state, ref) do
+      {:removed, state} ->
         broadcast(:remove_participant, state)
-        SimManager.remove_participant_from_ref(state, ref)
-      end
+        {:noreply, state}
 
-    {:noreply, state}
+      {:kept, state} ->
+        {:noreply, state}
+    end
   end
 
   def handle_info(:check_orphan, %SimManager{simulation_liveview: nil} = state) do

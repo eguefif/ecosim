@@ -15,7 +15,7 @@ defmodule Ecosim.Sim.SimManager do
   defstruct participants: [],
             id: nil,
             type: nil,
-            sim_state: %{},
+            sim_state: nil,
             simulation_liveview: nil,
             participants_liveviews: nil,
             mode: nil,
@@ -25,7 +25,7 @@ defmodule Ecosim.Sim.SimManager do
           participants: [String.t()],
           id: integer() | nil,
           type: atom() | nil,
-          sim_state: map(),
+          sim_state: Ecosim.Sim.SimulationProtocol.t() | nil,
           mode: atom() | nil,
           simulation_liveview: %{ref: reference(), pid: pid()} | nil,
           participants_liveviews: [%{ref: reference(), pid: pid(), name: String.t()}] | nil,
@@ -187,27 +187,20 @@ defmodule Ecosim.Sim.SimManager do
   end
 
   @doc """
-  Stop monitoring the LiveView of participant `name` and remove it from
+  Stop monitoring every LiveView of participant `name` (there can be several,
+  e.g. right after a page refresh) and remove them from
   `participants_liveviews`. The participant stays in `participants`.
 
-  Raises a `MatchError` if no LiveView is monitored for `name`.
+  Does nothing if no LiveView is monitored for `name`.
   """
   @spec demonitor_participant_liveview(t(), String.t()) :: t()
   def demonitor_participant_liveview(%__MODULE__{} = sim, name) do
-    %{ref: monitor_ref} = sim.participants_liveviews |> Enum.find(&(&1.name == name))
-    Process.demonitor(monitor_ref)
+    {demonitored, kept} = Enum.split_with(sim.participants_liveviews, &(&1.name == name))
 
-    IO.puts("IN demonitor")
-    IO.inspect(sim)
+    # :flush drops a :DOWN message that may already be in the mailbox.
+    Enum.each(demonitored, &Process.demonitor(&1.ref, [:flush]))
 
-    new_values = [
-      participants_liveview: sim.participants_liveviews |> Enum.reject(&(&1.name == name))
-    ]
-
-    IO.inspect(new_values)
-    IO.puts("OUT")
-
-    struct!(sim, new_values)
+    %__MODULE__{sim | participants_liveviews: kept}
   end
 
   @doc """
@@ -221,13 +214,26 @@ defmodule Ecosim.Sim.SimManager do
   @doc """
   Add a list of participants' names to the simulation.
   """
-  @spec add_participants(t(), [String.t()]) :: t()
+  @spec add_participants(t(), [String.t()]) :: t() | {:error, :participant_already_present}
   def add_participants(%__MODULE__{} = sim, participants) when is_list(participants) do
-    new_values = %{
-      participants: sim.participants ++ participants
-    }
+    case unique_participants_in_list(sim.participants ++ participants) do
+      true ->
+        new_values = %{
+          participants: sim.participants ++ participants
+        }
 
-    struct!(sim, new_values)
+        struct!(sim, new_values)
+
+      false ->
+        {:error, :participant_already_present}
+    end
+  end
+
+  @spec unique_participants_in_list(list()) :: boolean()
+  defp unique_participants_in_list(participants) do
+    Enum.frequencies(participants)
+    |> Map.values()
+    |> Enum.all?(&(&1 == 1))
   end
 
   @doc """
@@ -235,43 +241,75 @@ defmodule Ecosim.Sim.SimManager do
 
   Its LiveView is monitored separately, with `monitor_participant_liveview/3`.
   """
-  @spec add_participant(t(), String.t()) :: t()
+  @spec add_participant(t(), String.t()) :: t() | {:error, :participant_already_present}
   def add_participant(%__MODULE__{} = sim, participant) when is_binary(participant) do
-    new_values = %{
-      participants: sim.participants ++ [participant]
-    }
+    case unique_participants_in_list([participant | sim.participants]) do
+      true ->
+        new_values = %{
+          participants: sim.participants ++ [participant]
+        }
 
-    struct!(sim, new_values)
+        struct!(sim, new_values)
+
+      false ->
+        {:error, :participant_already_present}
+    end
   end
 
   @doc """
-  Takes a ref and remove the participant from the participants list
-  and the monitoring system. It does not try to demonitor.
-  """
-  @spec remove_participant_from_ref(t(), reference()) :: t()
-  def remove_participant_from_ref(%__MODULE__{} = sim, ref) do
-    %{name: participant} = Enum.find(sim.participants_liveviews, &(&1.ref == ref))
+  Takes a monitor ref and removes that LiveView from the monitoring system. It
+  does not try to demonitor.
 
-    %__MODULE__{
-      sim
-      | participants_liveviews: Enum.reject(sim.participants_liveviews, &(&1.ref == ref)),
-        participants: Enum.reject(sim.participants, &(&1 == participant))
-    }
+  The participant is removed from the participants list only when no other
+  LiveView is still monitored under the same name. This keeps the name taken
+  when a participant refreshes the page and the new LiveView mounts before the
+  old one goes down.
+
+  Returns `{:removed, sim}` when the participant was removed from the list,
+  `{:kept, sim}` otherwise (including when `ref` is unknown).
+  """
+  @spec remove_participant_from_ref(t(), reference()) :: {:removed | :kept, t()}
+  def remove_participant_from_ref(%__MODULE__{} = sim, ref) do
+    case Enum.split_with(sim.participants_liveviews, &(&1.ref == ref)) do
+      {[], _} ->
+        {:kept, sim}
+
+      {[%{name: name}], remaining} ->
+        sim = %__MODULE__{sim | participants_liveviews: remaining}
+
+        if Enum.any?(remaining, &(&1.name == name)) do
+          {:kept, sim}
+        else
+          {:removed,
+           %__MODULE__{sim | participants: Enum.reject(sim.participants, &(&1 == name))}}
+        end
+    end
   end
 
   @doc """
   Replace the simulation participants with `participants`.
   """
-  @spec set_participants(t(), [String.t()]) :: t()
+  @spec set_participants(t(), [String.t()]) :: t() | {:error, :participant_already_present}
   def set_participants(%__MODULE__{} = sim, participants) when is_list(participants) do
-    %__MODULE__{sim | participants: participants}
+    case unique_participants_in_list(participants) do
+      true -> %__MODULE__{sim | participants: participants}
+      false -> {:error, :participant_already_present}
+    end
   end
 
   @doc """
   Call the simulation update function.
+
+  Returns `{:error, :simulation_not_created}` until `create_simulation/1` has
+  been called.
   """
   @spec update(t(), atom(), map()) :: t() | {:error, atom()}
-  def update(%__MODULE__{} = sim, command, params \\ %{}) do
+  def update(sim, command, params \\ %{})
+
+  def update(%__MODULE__{sim_state: nil}, _command, _params),
+    do: {:error, :simulation_not_created}
+
+  def update(%__MODULE__{} = sim, command, params) do
     case Ecosim.Sim.SimulationProtocol.update(sim.sim_state, command, params) do
       {:ok, sim_state} -> %{sim | sim_state: sim_state}
       {:error, msg} -> {:error, msg}
@@ -280,8 +318,13 @@ defmodule Ecosim.Sim.SimManager do
 
   @doc """
   Call the simulation info function.
+
+  Until `create_simulation/1` has been called, returns `%{step: :preparation}`
+  so participants who join early see the waiting screen.
   """
   @spec info(t()) :: map()
+  def info(%__MODULE__{sim_state: nil}), do: %{step: :preparation}
+
   def info(%__MODULE__{} = sim) do
     Ecosim.Sim.SimulationProtocol.info(sim.sim_state)
   end
