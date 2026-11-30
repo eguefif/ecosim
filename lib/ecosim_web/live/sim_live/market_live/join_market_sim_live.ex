@@ -21,7 +21,16 @@ defmodule EcosimWeb.SimLive.MarketLive.JoinMarketSimLive do
         tab={@tab}
       />
       <.end_screen :if={@simulation_status == :finished} />
+      <.error_screen :if={@simulation_status == :error} />
     </Layouts.app>
+    """
+  end
+
+  def error_screen(assigns) do
+    ~H"""
+    <div class="mx-auto text-error">
+      {gettext("Oups. An error has occured.")}
+    </div>
     """
   end
 
@@ -310,7 +319,6 @@ defmodule EcosimWeb.SimLive.MarketLive.JoinMarketSimLive do
   end
 
   defp participant_info(info, name) do
-    IO.inspect(info)
     participant = Enum.find(info.actors, &(Actor.name(&1) == name))
 
     %{
@@ -320,6 +328,7 @@ defmodule EcosimWeb.SimLive.MarketLive.JoinMarketSimLive do
     }
   end
 
+  def title(:error), do: gettext("Oups...")
   def title(:waiting), do: gettext("Welcome to this simulation")
   def title(:running), do: gettext("Market is opened")
   def title(:results), do: gettext("Results")
@@ -332,12 +341,12 @@ defmodule EcosimWeb.SimLive.MarketLive.JoinMarketSimLive do
     sim_id = String.to_integer(sim_id)
 
     {status, info} =
-      if SimServer.simulation?(sim_id) do
+      if SimServer.simulation?(sim_id) == :ok do
         if connected?(socket), do: join_simulation(sim_id, name)
         info = SimServer.info(sim_id)
         {step_to_status(info.step), info}
       else
-        {:finished, nil}
+        {:error, nil}
       end
 
     {:ok,
@@ -399,8 +408,7 @@ defmodule EcosimWeb.SimLive.MarketLive.JoinMarketSimLive do
     {:noreply, socket |> assign(:price_focus, nil)}
   end
 
-  def handle_event("click-tab", %{"tab" => tab} = t, socket) do
-    IO.inspect(t)
+  def handle_event("click-tab", %{"tab" => tab}, socket) do
     {:noreply, socket |> assign(:tab, tab |> String.to_atom())}
   end
 

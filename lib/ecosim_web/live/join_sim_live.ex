@@ -12,22 +12,22 @@ defmodule EcosimWeb.JoinSimLive do
           {gettext("Join a simulation")}
         </.header>
 
-        <form id="join-sim-form" phx-submit="join-sim">
+        <.form for={@form} id="join-sim-form" phx-change="validate" phx-submit="join-sim">
           <.input
-            name="name"
-            value=""
-            type="text"
-            label={gettext("Your name")}
-            placeholder={gettext("Enter your name")}
-            required
-          />
-          <.input
-            name="code"
-            value=""
+            field={@form[:code]}
             type="text"
             label={gettext("Simulation code")}
             placeholder={gettext("Enter the code")}
             autocomplete="off"
+            phx-debounce="300"
+            required
+          />
+          <.input
+            field={@form[:name]}
+            type="text"
+            label={gettext("Your name")}
+            placeholder={gettext("Enter your name")}
+            phx-debounce="300"
             required
           />
           <.button
@@ -38,7 +38,7 @@ defmodule EcosimWeb.JoinSimLive do
           >
             {gettext("Join")}
           </.button>
-        </form>
+        </.form>
       </div>
     </Layouts.app>
     """
@@ -46,21 +46,89 @@ defmodule EcosimWeb.JoinSimLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, socket}
+    {:ok, assign_form(socket, %{"name" => "", "code" => ""})}
   end
 
   @impl true
-  def handle_event("join-sim", %{"name" => name, "code" => code}, socket) do
-    sim_id = String.to_integer(code)
+  def handle_event("validate", %{"join" => params}, socket) do
+    errors =
+      case parse_code(params["code"]) do
+        :empty ->
+          []
 
-    case SimServer.simulation?(sim_id) do
-      true ->
-        :ok = SimServer.add_participant_to_simulation(sim_id, name)
-        route = SimServer.route_path(sim_id, name)
-        {:noreply, socket |> push_navigate(to: route)}
+        {:ok, sim_id} ->
+          with :ok <- SimServer.simulation?(sim_id),
+               :ok <- check_name(sim_id, params["name"]) do
+            []
+          else
+            {:error, reason} -> field_error(reason)
+          end
 
-      false ->
-        {:noreply, socket |> put_flash(:error, gettext("There is no simulation for this code"))}
+        {:error, reason} ->
+          field_error(reason)
+      end
+
+    {:noreply, assign_form(socket, params, errors)}
+  end
+
+  def handle_event("join-sim", %{"join" => %{"name" => name, "code" => code} = params}, socket) do
+    with {:ok, sim_id} <- parse_code(code),
+         :ok <- SimServer.simulation?(sim_id),
+         :ok <- SimServer.add_participant_to_simulation(sim_id, name) do
+      route = SimServer.route_path(sim_id, name)
+      {:noreply, socket |> push_navigate(to: route)}
+    else
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, error_message(reason))
+         |> assign_form(params, field_error(reason))}
+
+      :empty ->
+        {:noreply,
+         socket
+         |> put_flash(:error, error_message(:no_simulation))
+         |> assign_form(params, field_error(:no_simulation))}
     end
   end
+
+  defp assign_form(socket, params, errors \\ []) do
+    assign(socket, :form, to_form(params, as: :join, errors: errors))
+  end
+
+  # Returns `:empty` for a blank code so we don't flag a field the user has not filled yet.
+  defp parse_code(code) when is_binary(code) do
+    case String.trim(code) do
+      "" ->
+        :empty
+
+      trimmed ->
+        case Integer.parse(trimmed) do
+          {sim_id, ""} -> {:ok, sim_id}
+          _ -> {:error, :no_simulation}
+        end
+    end
+  end
+
+  defp parse_code(_), do: :empty
+
+  defp check_name(_sim_id, name) when name in [nil, ""], do: :ok
+
+  defp check_name(sim_id, name) do
+    if name in SimServer.sim_participants(sim_id) do
+      {:error, :participant_already_present}
+    else
+      :ok
+    end
+  end
+
+  defp field_error(:no_simulation), do: [code: {error_message(:no_simulation), []}]
+
+  defp field_error(:participant_already_present),
+    do: [name: {error_message(:participant_already_present), []}]
+
+  defp error_message(:no_simulation), do: gettext("There is no simulation for this code")
+
+  defp error_message(:participant_already_present),
+    do: gettext("This participant's name is already taken.")
 end

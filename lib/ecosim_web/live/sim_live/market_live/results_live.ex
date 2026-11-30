@@ -6,6 +6,7 @@ defmodule EcosimWeb.SimLive.MarketLive.ResultsLive do
 
   attr :info, :map, default: nil
   attr :result_tab, :atom
+  attr :raw_tab, :atom, default: :periods
 
   def result(assigns) do
     ~H"""
@@ -20,7 +21,7 @@ defmodule EcosimWeb.SimLive.MarketLive.ResultsLive do
         checked={@result_tab == :raw && "checked"}
       />
       <div class="tab-content bg-base-100 border-base-300 p-3 sm:p-6">
-        <.raw_data info={@info} />
+        <.raw_data info={@info} raw_tab={@raw_tab} />
       </div>
 
       <input
@@ -40,18 +41,33 @@ defmodule EcosimWeb.SimLive.MarketLive.ResultsLive do
   end
 
   attr :info, :map
+  attr :raw_tab, :atom
 
   def raw_data(assigns) do
     ~H"""
-    <div id="raw-data" class="flex flex-col gap-2">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
-        <p class="text-sm text-base-content/70">
-          {ngettext("1 period", "%{count} periods", length(@info.transactions))} · {ngettext(
-            "1 transaction",
-            "%{count} transactions",
-            total_transactions(@info.transactions)
-          )}
-        </p>
+    <div id="raw-data" class="flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" class="tabs tabs-box tabs-sm w-full sm:w-auto">
+          <button
+            id="raw-tab-periods"
+            role="tab"
+            class={["tab grow sm:grow-0", @raw_tab == :periods && "tab-active"]}
+            phx-click="click-raw-tab"
+            phx-value-tab="periods"
+          >
+            {gettext("Periods")}
+          </button>
+          <button
+            id="raw-tab-transactions"
+            role="tab"
+            class={["tab grow sm:grow-0", @raw_tab == :transactions && "tab-active"]}
+            phx-click="click-raw-tab"
+            phx-value-tab="transactions"
+          >
+            {gettext("Transactions")}
+          </button>
+        </div>
+
         <a
           id="download-transactions"
           href={
@@ -66,81 +82,55 @@ defmodule EcosimWeb.SimLive.MarketLive.ResultsLive do
         </a>
       </div>
 
-      <%!-- Column headers for the period rows, only on wide screens. On a phone
-           each period row shows its own labels instead. --%>
-      <div class="hidden grid-cols-4 px-4 pr-12 text-xs font-semibold uppercase tracking-wide text-base-content/60 sm:grid">
-        <span>{gettext("Period")}</span>
-        <span class="text-right">{gettext("Transactions")}</span>
-        <span class="text-right">{gettext("Average price")}</span>
-        <span class="text-right">{gettext("Price range")}</span>
-      </div>
-
-      <%!-- First level: one row per period, with a summary --%>
-      <div
-        :for={{index, transactions} <- @info.transactions}
-        id={"raw-data-period-#{index}"}
-        class="collapse collapse-arrow bg-base-200 border border-base-300 transition-colors hover:border-primary/40"
-      >
-        <input type="checkbox" checked aria-label={gettext("Period %{n}", n: index + 1)} />
-        <div class="collapse-title flex flex-col gap-1 py-3 pr-10 pl-3 text-sm sm:grid sm:grid-cols-4 sm:items-center sm:gap-0 sm:px-4 sm:pr-12">
-          <span class="flex items-center gap-2 font-semibold">
-            {gettext("Period %{n}", n: index + 1)}
-            <span class="badge badge-sm badge-primary badge-soft tabular-nums sm:hidden">
-              {ngettext("1 transaction", "%{count} transactions", length(transactions))}
-            </span>
-          </span>
-          <span class="hidden text-right tabular-nums sm:block">
-            <span class="badge badge-sm badge-primary badge-soft">{length(transactions)}</span>
-          </span>
-          <span class="text-xs text-base-content/70 tabular-nums sm:text-right sm:text-sm sm:text-base-content">
-            <span class="sm:hidden">{gettext("Average price")}: </span>{average_price(transactions)}
-          </span>
-          <span class="text-xs text-base-content/70 tabular-nums sm:text-right sm:text-sm sm:text-base-content">
-            <span class="sm:hidden">{gettext("Price range")}: </span>{price_range(transactions)}
-          </span>
-        </div>
-
-        <%!-- Second level: the transactions of the period --%>
-        <div class="collapse-content px-2 sm:px-4">
-          <%= if transactions == [] do %>
-            <p class="py-2 text-sm text-base-content/60">{gettext("No transactions")}</p>
-          <% else %>
-            <div class="overflow-x-auto rounded-box">
-              <table
-                id={"raw-data-period-#{index}-transactions"}
-                class="table table-sm table-zebra bg-base-100"
-              >
-                <thead>
-                  <tr>
-                    <th class="w-8 px-2 sm:w-12 sm:px-3">#</th>
-                    <th class="px-2 sm:px-3">{gettext("Buyer")}</th>
-                    <th class="px-2 sm:px-3">{gettext("Seller")}</th>
-                    <th class="px-2 text-right sm:px-3">{gettext("Price")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={{transaction, n} <- Enum.with_index(transactions, 1)} class="hover">
-                    <td class="px-2 text-base-content/50 tabular-nums sm:px-3">{n}</td>
-                    <td class="px-2 break-words sm:px-3">{transaction.buyer}</td>
-                    <td class="px-2 break-words sm:px-3">{transaction.seller}</td>
-                    <td class="px-2 text-right font-medium tabular-nums sm:px-3">
-                      {transaction.price}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          <% end %>
-        </div>
+      <div class="overflow-x-auto rounded-box border border-base-300">
+        <%= if @raw_tab == :periods do %>
+          <table id="raw-data-periods" class="table table-sm table-zebra">
+            <thead>
+              <tr>
+                <th>{gettext("Period")}</th>
+                <th class="text-right">{gettext("Transactions")}</th>
+                <th class="text-right">{gettext("Average price")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={{index, transactions} <- @info.transactions} class="hover">
+                <td>{index + 1}</td>
+                <td class="text-right tabular-nums">{length(transactions)}</td>
+                <td class="text-right font-medium tabular-nums">{average_price(transactions)}</td>
+              </tr>
+            </tbody>
+          </table>
+        <% else %>
+          <table id="raw-data-transactions" class="table table-sm table-zebra">
+            <thead>
+              <tr>
+                <th>{gettext("Period")}</th>
+                <th>{gettext("Transaction")}</th>
+                <th class="text-right">{gettext("Price")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={row <- transaction_rows(@info.transactions)} class="hover">
+                <td>{row.period}</td>
+                <td class="tabular-nums">{row.number}</td>
+                <td class="text-right font-medium tabular-nums">{format_number(row.price)}</td>
+              </tr>
+            </tbody>
+          </table>
+        <% end %>
       </div>
     </div>
     """
   end
 
-  defp total_transactions(transactions_per_period) do
-    Enum.reduce(transactions_per_period, 0, fn {_index, transactions}, acc ->
-      acc + length(transactions)
-    end)
+  # One row per transaction, numbered across all periods like the "price per
+  # transaction" graph.
+  defp transaction_rows(transactions_per_period) do
+    for({index, transactions} <- transactions_per_period, transaction <- transactions) do
+      %{period: index + 1, price: transaction.price}
+    end
+    |> Enum.with_index(1)
+    |> Enum.map(fn {row, number} -> Map.put(row, :number, number) end)
   end
 
   defp average_price([]), do: "—"
@@ -148,13 +138,6 @@ defmodule EcosimWeb.SimLive.MarketLive.ResultsLive do
   defp average_price(transactions) do
     prices = Enum.map(transactions, & &1.price)
     (Enum.sum(prices) / length(prices)) |> Float.round(2) |> format_number()
-  end
-
-  defp price_range([]), do: "—"
-
-  defp price_range(transactions) do
-    {min, max} = transactions |> Enum.map(& &1.price) |> Enum.min_max()
-    if min == max, do: format_number(min), else: "#{format_number(min)} – #{format_number(max)}"
   end
 
   # 100.0 -> "100", 100.25 -> "100.25"

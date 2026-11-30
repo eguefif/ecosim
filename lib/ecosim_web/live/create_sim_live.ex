@@ -187,14 +187,21 @@ defmodule EcosimWeb.CreateSimLive do
   def handle_event("start-sim", %{}, socket) do
     sim_id = socket.assigns.sim
 
-    :ok = Ecosim.Sim.SimServer.set_participants(sim_id, socket.assigns.participants)
-    sim_path = Ecosim.Sim.SimServer.route_path(sim_id)
-
-    # We demonitor because the simulation will be monitored in the next liveview.
-    :ok = Ecosim.Sim.SimServer.demonitor_simulation_liveview(sim_id)
-    :ok = Ecosim.Sim.SimServer.create_simulation(sim_id)
-
-    {:noreply, push_navigate(socket, to: sim_path)}
+    with :ok <- Ecosim.Sim.SimServer.set_participants(sim_id, socket.assigns.participants),
+         sim_path = Ecosim.Sim.SimServer.route_path(sim_id),
+         # We demonitor because the simulation will be monitored in the next liveview.
+         :ok = Ecosim.Sim.SimServer.demonitor_simulation_liveview(sim_id),
+         :ok = Ecosim.Sim.SimServer.create_simulation(sim_id) do
+      {:noreply, push_navigate(socket, to: sim_path)}
+    else
+      {:error, :participant_already_present} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("There is at least one duplicate participant name in the list.")
+         )}
+    end
   end
 
   # Participants upload (one-for-all mode) *********************************
@@ -218,7 +225,28 @@ defmodule EcosimWeb.CreateSimLive do
       end)
       |> List.first()
 
-    {:noreply, assign(socket, :participants, parse_participants(content))}
+    participants = parse_participants(content)
+
+    case check_unique_participants(participants) do
+      :ok ->
+        {:noreply, assign(socket, :participants, participants)}
+
+      :error ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("There is at least one duplicate participant name in the list.")
+         )}
+    end
+  end
+
+  defp check_unique_participants(participants) do
+    participants
+    |> Enum.frequencies()
+    |> Map.values()
+    |> Enum.all?(&(&1 == 1))
+    |> then(&if &1 == true, do: :ok, else: :error)
   end
 
   # handle_info *******************************************
