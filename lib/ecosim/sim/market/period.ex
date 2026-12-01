@@ -15,20 +15,36 @@ defmodule Ecosim.Sim.Market.Period do
           actors: [Actor.t()]
         }
 
+  @typedoc "An actor's current offer."
+  @type offer() :: %{name: String.t(), price: number()}
+
+  @typedoc "A transaction, as returned by `Ecosim.Sim.Market.Action.transaction/1`."
+  @type transaction() :: %{buyer: String.t(), seller: String.t(), price: number()}
+
   @type period_info() :: %{
-          sellers: [%{name: String.t(), price: number()}],
-          buyers: [%{name: String.t(), price: number()}],
+          sellers: [offer()],
+          buyers: [offer()],
           active_actors: [Actor.t()],
-          transactions: [Action.t()]
+          transactions: [transaction()]
         }
 
+  @doc """
+  Create a period with no actions and `actors` as active actors.
+  """
   @spec new([Actor.t()]) :: t()
   def new(actors) do
     %__MODULE__{actions: [], actors: actors}
   end
 
   @doc """
-  Return information regarding the period.
+  Return information regarding the period:
+
+  - `sellers`: the current offer of each active seller since the last
+    transaction, cheapest first.
+  - `buyers`: the current offer of each active buyer since the last
+    transaction, highest first.
+  - `active_actors`: the actors who have not made a transaction yet.
+  - `transactions`: every transaction of the period, in order.
   """
   @spec info(t()) :: period_info()
   def info(%__MODULE__{} = period) do
@@ -41,16 +57,16 @@ defmodule Ecosim.Sim.Market.Period do
   end
 
   @doc """
-  Returns the list of transaction for the current periods.
+  Return the transactions of the period, in order.
   """
-  @spec transactions(t()) :: [%{actor: String.t(), price: number()}]
+  @spec transactions(t()) :: [transaction()]
   def transactions(%__MODULE__{} = period) do
     period.actions
     |> Enum.filter(&Action.is_transaction/1)
     |> Enum.map(&Action.transaction(&1))
   end
 
-  @spec buyers_prices(t()) :: [Action.t()]
+  @spec buyers_prices(t()) :: [offer()]
   defp buyers_prices(%__MODULE__{} = period) do
     period
     |> ordered_prices_since_transaction(&>/2)
@@ -60,7 +76,7 @@ defmodule Ecosim.Sim.Market.Period do
     end)
   end
 
-  @spec sellers_prices(t()) :: [%{actor: String.t(), price: number()}]
+  @spec sellers_prices(t()) :: [offer()]
   defp sellers_prices(%__MODULE__{} = period) do
     period
     |> ordered_prices_since_transaction(&</2)
@@ -70,6 +86,10 @@ defmodule Ecosim.Sim.Market.Period do
     end)
   end
 
+  # The latest offer of each active actor since the last transaction, sorted
+  # by price with `comparison_function`.
+  @spec ordered_prices_since_transaction(t(), (number(), number() -> boolean())) ::
+          [Action.t()]
   defp ordered_prices_since_transaction(%__MODULE__{} = period, comparison_function) do
     period.actions
     |> Enum.reverse()
@@ -82,7 +102,8 @@ defmodule Ecosim.Sim.Market.Period do
   end
 
   @doc """
-  Remove the last action in the action's list.
+  Remove the last action of the period. If it was a transaction, both actors
+  get back to the active actors. Does nothing on a period without actions.
   """
   @spec remove_last_action(t()) :: t()
   def remove_last_action(%__MODULE__{} = period) when length(period.actions) == 0, do: period
@@ -110,11 +131,12 @@ defmodule Ecosim.Sim.Market.Period do
   If actors are not in the list, it returns the period as it was.
 
   An action can be:
-  - :buy_at `t:offer_params/0`
-  - :sell_at `t:offer_params/0`
-  - :accept `t:accept_params/0`
+  - `:buy_at`, with `t:Ecosim.Sim.Market.Action.offer_params/0`
+  - `:sell_at`, with `t:Ecosim.Sim.Market.Action.offer_params/0`
+  - `:accept`, with `t:Ecosim.Sim.Market.Action.accept_params/0`
 
-  Note that accept action generates a :transact actions between two actors.
+  Note that an `:accept` creates a `:transact` action and removes both actors
+  from the active actors.
   """
   @spec add_action(t(), :accept, Action.accept_params()) :: t()
   @spec add_action(t(), :buy_at | :sell_at, Action.offer_params()) :: t()
@@ -146,7 +168,7 @@ defmodule Ecosim.Sim.Market.Period do
   end
 
   @doc """
-  Returns period's actions.
+  Return the period's actions, oldest first.
   """
   @spec actions(t()) :: [Action.t()]
   def actions(%__MODULE__{} = period) do
@@ -154,7 +176,8 @@ defmodule Ecosim.Sim.Market.Period do
   end
 
   @doc """
-  Return the most recent actions since last transaction when actor is active.
+  Return the most recent offer made since the last transaction by one of
+  `actors` that is still active, or `:none`.
   """
   @spec get_last_offer_from(t(), [Actor.t()]) :: Action.t() | :none
   def get_last_offer_from(%__MODULE__{} = period, actors) do

@@ -21,7 +21,7 @@ defmodule Ecosim.Sim.SimServer do
   @typedoc "Id of a running simulation, also used as its join code."
   @type sim_id() :: non_neg_integer()
 
-  # Client *****************************************8
+  # Client ***************************************************************
 
   @doc """
   Start a new, empty simulation and return its id.
@@ -46,7 +46,9 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   @doc """
-  Returns true if the simulation id matches an existing simulation.
+  Check whether a simulation is running under `id`.
+
+  Returns `:ok` if it is, `{:error, :no_simulation}` otherwise.
   """
   @spec simulation?(sim_id()) :: :ok | {:error, :no_simulation}
   def simulation?(id) do
@@ -56,6 +58,7 @@ defmodule Ecosim.Sim.SimServer do
     end
   end
 
+  @spec via(sim_id()) :: {:via, Registry, {Ecosim.SimulationsRegistry, sim_id()}}
   defp via(id), do: {:via, Registry, {Ecosim.SimulationsRegistry, id}}
 
   @doc """
@@ -97,9 +100,9 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   @doc """
-  Return the join code of simulation `id`.
+  Return the join code of simulation `id`. It is the simulation id itself.
   """
-  @spec join_code(sim_id()) :: integer()
+  @spec join_code(sim_id()) :: sim_id()
   def join_code(id), do: GenServer.call(via(id), :join_code)
 
   @doc """
@@ -232,7 +235,8 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   @doc """
-  Return the simulation participants list.
+  Return the names of the participants of simulation `id`, in the order they
+  were added.
   """
   @spec sim_participants(sim_id()) :: [String.t()]
   def sim_participants(id) do
@@ -240,7 +244,8 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   @doc """
-  Inspect the current simulation.
+  Debug hook on simulation `id`. It is asynchronous and currently does
+  nothing with the state.
   """
   @spec inspect_sim(sim_id()) :: :ok
   def inspect_sim(id) do
@@ -248,7 +253,13 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   @doc """
-  Create the simulation.
+  Build the type-specific simulation state of simulation `id` from its type
+  and participants.
+
+  Call it once the type and participants are set. Until then, `update/3`
+  returns `{:error, :simulation_not_created}`.
+
+  See `Ecosim.Sim.SimManager.create_simulation/1`.
   """
   @spec create_simulation(sim_id()) :: :ok
   def create_simulation(id) do
@@ -256,7 +267,12 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   @doc """
-  Suscribe the caller process to the pub sub list.
+  Subscribe the calling process to simulation `id`.
+
+  The subscriber then receives the messages sent with `broadcast/2`
+  (`:new_participants`, `:remove_participant`, `:update`) and, for
+  participants, `:simulation_finished` when the simulation LiveView stops.
+  The call is asynchronous.
   """
   @spec subscribe(sim_id()) :: :ok
   def subscribe(id) do
@@ -283,7 +299,7 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   def handle_call({:add_participants, participants}, _from, state) do
-    case SimManager.add_participant(state, participants) do
+    case SimManager.add_participants(state, participants) do
       {:error, error} ->
         {:reply, {:error, error}, state}
 

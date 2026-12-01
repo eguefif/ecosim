@@ -330,7 +330,10 @@ defmodule Ecosim.Sim.SimManager do
   end
 
   @doc """
-  Create simulation from the information provided in the SimulationManager Struct
+  Build `sim_state` from the simulation type and participants.
+
+  Only the `:market` type is supported: its participants are split into buyers
+  and sellers by `Ecosim.Sim.Market.new/2`, with market model 1.
   """
   @spec create_simulation(t()) :: t()
   def create_simulation(%__MODULE__{participants: participants, type: :market} = sim) do

@@ -32,6 +32,9 @@ defmodule Ecosim.Sim.Market.TransactionsFile do
     Enum.join([@header | lines], "\n") <> "\n"
   end
 
+  # Format one CSV field: whole floats as integers, and strings quoted when
+  # they contain a comma, a quote or a line break.
+  @spec escape(number() | String.t()) :: String.t()
   defp escape(value) when is_float(value) and value == trunc(value),
     do: Integer.to_string(trunc(value))
 

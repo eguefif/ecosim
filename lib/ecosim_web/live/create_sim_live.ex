@@ -145,7 +145,10 @@ defmodule EcosimWeb.CreateSimLive do
     {:noreply, socket |> assign(:step, :choose_mode)}
   end
 
+  # Bot mode is not available yet: ignore it even if the event is sent by hand.
   @impl true
+  def handle_event("choose-mode", %{"mode" => "bot"}, socket), do: {:noreply, socket}
+
   def handle_event("choose-mode", %{"mode" => mode}, socket) do
     :ok = Ecosim.Sim.SimServer.set_sim_mode(socket.assigns.sim, mode)
 
