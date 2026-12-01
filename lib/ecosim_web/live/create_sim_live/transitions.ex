@@ -8,7 +8,7 @@ defmodule EcosimWeb.CreateSimLive.Transitions do
   @doc """
   Slide the step in from the right. Use it as the step's `phx-mounted`.
   """
-  @spec step_in() :: JS.t()
+  @spec step_in() :: %JS{}
   def step_in do
     JS.transition(
       {"ease-out duration-500", "opacity-0 translate-x-8", "opacity-100 translate-x-0"},
@@ -23,7 +23,7 @@ defmodule EcosimWeb.CreateSimLive.Transitions do
   next step only appears (and runs its `phx-mounted` `step_in/0`) once the old
   one is gone.
   """
-  @spec go(String.t(), map()) :: JS.t()
+  @spec go(String.t(), map()) :: %JS{}
   def go(event, value \\ %{}) do
     JS.hide(
       to: "#steps > div",

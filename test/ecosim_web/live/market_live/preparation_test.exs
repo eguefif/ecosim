@@ -3,7 +3,7 @@ defmodule EcosimWeb.MarketLive.PreparationTest do
 
   import Phoenix.LiveViewTest
 
-  alias Ecosim.SimServer
+  alias Ecosim.Sim.SimServer
 
   # Starts a market simulation the way CreateSimLive does, then hands it over
   # to the MarketLive mounted by the test.

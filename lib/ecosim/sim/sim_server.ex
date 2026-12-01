@@ -411,7 +411,7 @@ defmodule Ecosim.Sim.SimServer do
         %SimManager{simulation_liveview: %{ref: ref}} = state
       ) do
     broadcast_participants(:simulation_finished, state)
-    {:stop, :monitored_liveview_stoped, state}
+    {:stop, {:shutdown, :simulation_liveview_stopped}, state}
   end
 
   # A participant's LiveView stopped: unlist the participant, unless another
@@ -429,7 +429,7 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   def handle_info(:check_orphan, %SimManager{simulation_liveview: nil} = state) do
-    {:stop, :no_liveview_monitored, state}
+    {:stop, {:shutdown, :no_liveview_monitored}, state}
   end
 
   # A LiveView re-registered before the orphan timer fired: nothing to do.
