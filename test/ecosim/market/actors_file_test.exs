@@ -4,7 +4,7 @@ defmodule Ecosim.Market.ActorsFileTest do
   alias Ecosim.Sim.Market
   alias Ecosim.Sim.Market.Actor
   alias Ecosim.Sim.Market.ActorsFile
-  alias Ecosim.SimulationProtocol
+  alias Ecosim.Sim.SimulationProtocol
 
   describe "encode/1" do
     test "writes a header and one line per actor, buyers first" do

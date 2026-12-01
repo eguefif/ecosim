@@ -30,8 +30,45 @@ defmodule Ecosim.MixProject do
       ],
       dialyzer: [
         plt_core_path: "priv/plts",
-        plt_local_path: "priv/plts"
-      ]
+        plt_local_path: "priv/plts",
+        ignore_warnings: ".dialyzer_ignore.exs"
+      ],
+      name: "Ecosim",
+      docs: docs()
+    ]
+  end
+
+  # Configuration for ExDoc (`mix docs`).
+  #
+  # Each simulation type gets its own group, e.g. "Market simulation" for
+  # `Ecosim.Sim.Market` and its submodules. Add a group here for a new type.
+  #
+  # ExDoc puts a module in the first group it matches, so "Accounts & auth"
+  # comes first to claim `UserLive.*` and `UserSessionController` before the
+  # generic LiveView and controller patterns.
+  defp docs do
+    [
+      main: "Ecosim.Sim.SimServer",
+      groups_for_modules: [
+        "Accounts & auth": [
+          ~r/^Ecosim\.Accounts(\.|$)/,
+          ~r/^EcosimWeb\.UserLive\./,
+          EcosimWeb.UserAuth,
+          EcosimWeb.UserSessionController
+        ],
+        LiveViews: [~r/^EcosimWeb\..*Live(\.|$)/],
+        Controllers: [~r/^EcosimWeb\..*(Controller|HTML|JSON)$/],
+        "Simulation server": [
+          Ecosim.Sim,
+          Ecosim.Sim.SimServer,
+          Ecosim.Sim.SimManager,
+          Ecosim.Sim.SimulationProtocol,
+          Ecosim.Sim.SimulatorState,
+          Ecosim.Sim.DevSim
+        ],
+        "Market simulation": [~r/^Ecosim\.Sim\.Market(\.|$)/]
+      ],
+      nest_modules_by_prefix: [Ecosim.Sim.Market]
     ]
   end
 
