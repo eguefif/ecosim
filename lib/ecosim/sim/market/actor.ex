@@ -17,8 +17,12 @@ defmodule Ecosim.Sim.Market.Actor do
           wt: number()
         }
 
+  @typedoc "`[role, name, wt]`, as read from a CSV line."
   @type new_params :: [String.t()]
 
+  @doc """
+  Create an actor of `type` with `name` and willingness `wt`.
+  """
   @spec new(:buyer | :seller, String.t(), Market.price()) :: t()
   def new(type, name, wt) do
     %__MODULE__{
@@ -28,6 +32,12 @@ defmodule Ecosim.Sim.Market.Actor do
     }
   end
 
+  @doc """
+  Create an actor from `[role, name, wt]` strings.
+
+  `role` is read with `type_string_to_atom/1` and `wt` is parsed as a float.
+  Raises if `wt` is not a number.
+  """
   @spec new(new_params()) :: t()
   def new(params) do
     [type, name, wt] = params

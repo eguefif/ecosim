@@ -249,7 +249,11 @@ defmodule EcosimWeb.SimLive.MarketLive.PreparationLive do
             phx-value-model="1"
           >
             <figure class="rounded-xl">
-              <img src={~p"/images/market1.png"} alt="market" class="object-cover" />
+              <img
+                src={~p"/images/market1.png"}
+                alt={gettext("Market model %{number}", number: 1)}
+                class="object-cover"
+              />
             </figure>
           </div>
         </div>
@@ -264,7 +268,11 @@ defmodule EcosimWeb.SimLive.MarketLive.PreparationLive do
             phx-value-model="2"
           >
             <figure class="rounded-xl">
-              <img src={~p"/images/market2.png"} alt="market" class="object-cover" />
+              <img
+                src={~p"/images/market2.png"}
+                alt={gettext("Market model %{number}", number: 2)}
+                class="object-cover"
+              />
             </figure>
           </div>
         </div>
@@ -279,7 +287,11 @@ defmodule EcosimWeb.SimLive.MarketLive.PreparationLive do
             phx-value-model="3"
           >
             <figure class="rounded-xl">
-              <img src={~p"/images/market3.png"} alt="market" class="object-cover" />
+              <img
+                src={~p"/images/market3.png"}
+                alt={gettext("Market model %{number}", number: 3)}
+                class="object-cover"
+              />
             </figure>
           </div>
         </div>

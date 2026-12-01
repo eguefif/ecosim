@@ -64,6 +64,10 @@ defmodule Ecosim.Sim.Market.ActorsFile do
     |> validate()
   end
 
+  @typep numbered_line() :: {String.t(), pos_integer()}
+
+  # Drop the first line if it is the header.
+  @spec drop_header([numbered_line()]) :: [numbered_line()]
   defp drop_header([{line, _} | rest] = lines) do
     first_field = line |> String.split(",") |> hd() |> String.trim() |> String.downcase()
     if first_field in ["role", "rôle"], do: rest, else: lines
@@ -71,6 +75,7 @@ defmodule Ecosim.Sim.Market.ActorsFile do
 
   defp drop_header([]), do: []
 
+  @spec parse_lines([numbered_line()], [Actor.t()]) :: {:ok, [Actor.t()]} | {:error, error()}
   defp parse_lines([], acc), do: {:ok, Enum.reverse(acc)}
 
   defp parse_lines([{line, number} | rest], acc) do
@@ -80,6 +85,7 @@ defmodule Ecosim.Sim.Market.ActorsFile do
     end
   end
 
+  @spec parse_line(String.t(), pos_integer()) :: {:ok, Actor.t()} | {:error, error()}
   defp parse_line(line, number) do
     with [role, name, wt] <- line |> String.split(",") |> Enum.map(&String.trim/1),
          {:role, type} when not is_nil(type) <- {:role, Actor.type_string_to_atom(role)},
@@ -94,6 +100,9 @@ defmodule Ecosim.Sim.Market.ActorsFile do
     end
   end
 
+  # Check the parsed actors as a whole: not empty, unique names, at least one
+  # buyer and one seller.
+  @spec validate({:ok, [Actor.t()]} | {:error, error()}) :: {:ok, actors()} | {:error, error()}
   defp validate({:error, _} = error), do: error
   defp validate({:ok, []}), do: {:error, :empty}
 
@@ -108,6 +117,8 @@ defmodule Ecosim.Sim.Market.ActorsFile do
     end
   end
 
+  # The first name used by several actors, or nil.
+  @spec duplicate_name([Actor.t()]) :: String.t() | nil
   defp duplicate_name(actors) do
     actors
     |> Enum.map(& &1.name)
@@ -116,9 +127,11 @@ defmodule Ecosim.Sim.Market.ActorsFile do
   end
 
   # Keep whole numbers as integers so "102" stays 102, not 102.0.
+  @spec normalize_wt(float()) :: number()
   defp normalize_wt(wt) when wt == trunc(wt), do: trunc(wt)
   defp normalize_wt(wt), do: wt
 
+  @spec format_wt(number()) :: String.t()
   defp format_wt(wt) when is_integer(wt), do: Integer.to_string(wt)
   defp format_wt(wt) when is_float(wt), do: wt |> normalize_wt() |> to_string()
 end

@@ -7,17 +7,20 @@ defmodule Ecosim.Sim.Market do
   Buyers have a WTB, Willingness To Buy. It's price above which they won't buy.
   Sellers have a WTA, Willingness To Accept to sell. It's a price underneath which they won't sell.
 
-  A simulation is divided in period. which are composed of actions:
+  A simulation is divided in periods, which are composed of actions:
   - buy_at: a buyer offers to buy at a price.
   - sell_at: a seller offers to sell at a price.
-  - accept the last price.
+  - accept: a buyer and a seller agree on a price, which records a transaction.
 
-  An actor can do an action at any given time. When someone accept a price, both the seller and
+  An actor can do an action at any given time. When a transaction is made, both the seller and
   the buyer are removed from the period.
 
-  A period ends when action `add_period` is used or when there is no more buyers and sellers.
-  Any time a new period is created, buyers and sellers get back to the simulation with the same
-  WTA and WTB.
+  A period ends when the `:add_period` command is used. Any time a new period is created,
+  buyers and sellers get back to the simulation with the same WTA and WTB.
+
+  The market goes through three steps: `:preparation` (actors are set up),
+  `:sim` (actors trade) and `:result` (plots and transactions are shown).
+  It is driven through `Ecosim.Sim.SimulationProtocol`.
   """
   defstruct buyers: [],
             sellers: [],
@@ -39,26 +42,42 @@ defmodule Ecosim.Sim.Market do
           active_period_index: integer()
         }
 
-  @type action() :: :add_period | :buy_at | :sell_at | :accept
+  @typedoc "Commands accepted by `Ecosim.Sim.SimulationProtocol.update/3`."
+  @type command() ::
+          :add_period
+          | :undo
+          | :step_back
+          | :step_forward
+          | :set_actors
+          | :restart_sim
+          | :change_active_period
+          | :select_model
+          | :accept
+          | :offer
 
   @type buyers() :: [Actor.t()]
   @type sellers() :: [Actor.t()]
   @type price() :: number()
   @type accept_params() :: %{seller: Actor.t(), buyer: Actor.t(), price: number()}
   @type select_model_params() :: %{market_model: integer()}
-  @type transaction() :: [%{index: integer(), price: number()}]
+  @type transaction() :: %{buyer: String.t(), seller: String.t(), price: number()}
   @type step() :: :preparation | :sim | :result
+
+  @typedoc "A point of a plot."
+  @type point() :: %{x: number(), y: number()}
 
   @type preparation_info() :: %{
           actors: [Actor.t()],
-          step: atom(),
+          step: :preparation,
           market_model: integer()
         }
+
   @type sim_info() :: %{
-          transactions: [%{actor: String.t(), price: number()}],
+          transactions: [transaction()],
           sellers: [%{name: String.t(), price: number()}],
           buyers: [%{name: String.t(), price: number()}],
           active_actors: [Actor.t()],
+          actors: [Actor.t()],
           periods_length: pos_integer(),
           active_period_index: non_neg_integer(),
           step: :sim
@@ -66,10 +85,10 @@ defmodule Ecosim.Sim.Market do
 
   @type result_info() :: %{
           step: :result,
-          transactions: list(),
-          market_plot: list(),
-          price_per_transaction_plot: list(),
-          transactions_per_period_plot: list()
+          transactions: [{non_neg_integer(), [transaction()]}],
+          market_plot: [[point()]],
+          price_per_transaction_plot: [point()],
+          transactions_per_period_plot: [point()]
         }
 
   @type change_active_period_params() :: %{
@@ -125,7 +144,7 @@ defmodule Ecosim.Sim.Market do
   end
 
   @spec spread_actors_between_sellers_and_buyers([String.t()]) :: {[String.t()], [String.t()]}
-  defp(spread_actors_between_sellers_and_buyers(actors)) do
+  defp spread_actors_between_sellers_and_buyers(actors) do
     half = div(length(actors), 2)
 
     actors
@@ -162,7 +181,9 @@ defmodule Ecosim.Sim.Market do
   end
 
   @doc """
-  Create a new Market from the buyers and sellers from another market
+  Create a new Market from the buyers, sellers and market model of another
+  market. The periods are reset to one empty period and the step to
+  `:preparation`.
   """
   @spec new(t()) :: t()
   def new(%__MODULE__{sellers: sellers, buyers: buyers, market_model: market_model} = _) do
@@ -171,31 +192,35 @@ defmodule Ecosim.Sim.Market do
 
   defimpl Ecosim.Sim.SimulationProtocol do
     @doc """
-    Update the market according to the action and params.
-    Possible actions `t:action/0`:
-    - :add_period: create a new period with the list of actors: buyers ++ sellers
-    - :buy_at
-    - :sell_at
-    - :accept
+    Update the market according to `command` (see `t:Ecosim.Sim.Market.command/0`)
+    and its `params`:
 
-    ### Params
-    It depends on the action.
-    - :add_period => no params
-    - :buy_at, :sell_at => %{actor: Actor.t(), price: number()}
-    - :accept => %{actor: Actor.t()}
+    - `:add_period`: add a new period with all the buyers and sellers and make
+      it the active one. No params.
+    - `:undo`: remove the last action of the active period. If it was a
+      transaction, both actors get back to the period. No params.
+    - `:step_back`, `:step_forward`: move between the `:preparation`, `:sim`
+      and `:result` steps. Nothing happens past the first or last step. No params.
+    - `:set_actors`: replace the buyers and sellers, e.g. from an uploaded
+      actors file. Only allowed in `:preparation`, since it resets the periods.
+      Params: `%{buyers: [Actor.t()], sellers: [Actor.t()]}`.
+    - `:restart_sim`: start over with the same actors. No params.
+    - `:change_active_period`: params `%{period: index}`, `index` starting at 0.
+    - `:select_model`: params `%{market_model: 1 | 2 | 3}`.
+    - `:offer`: an actor offers a price. It is recorded as `:buy_at` for a
+      buyer and `:sell_at` for a seller. Params: `%{actor: Actor.t(), price: number()}`.
+    - `:accept`: record a transaction between a buyer and a seller and remove
+      both from the active period. Params:
+      `%{buyer: Actor.t(), seller: Actor.t(), price: number()}`.
 
-    ### Accept
+    An `:offer` or `:accept` involving an actor that is no longer in the active
+    period leaves the market unchanged.
 
-    When an actor accept a price, it will automactillay takes the price depending on what type
-    the actor is. If their are buyers, it will take the last seller's price offer and vice versa.
-    Then, it creates a transaction action in the list of events and removes both actors from the period
-    list of actors.
-
-    If there are no price offers, it returns the market with no modification.
-
-    ### Error
-    - :price_not_in_wt: means that for a buyer, price is above WTB, for a seller
-                        price is below WTA.
+    ### Errors
+    - `:price_not_in_wt`: the price is above a buyer's WTB or below a seller's WTA.
+    - `:not_in_preparation`: `:set_actors` outside the `:preparation` step.
+    - `:out_of_range`: `:change_active_period` with an unknown period.
+    - `:market_model_does_not_exists`: `:select_model` with an unknown model.
     """
     @spec update(@for.t(), :restart_sim, map()) :: {:ok, @for.t()}
     @spec update(@for.t(), :add_period, map()) :: {:ok, @for.t()}
@@ -371,7 +396,15 @@ defmodule Ecosim.Sim.Market do
       if actor in market.buyers, do: :buy_at, else: :sell_at
     end
 
-    @spec info(@for.t()) :: @for.preparation_info()
+    @doc """
+    Return information on the market, adapted to its step:
+
+    - `:preparation`: the actors and the market model.
+    - `:sim`: the offers, transactions and actors of the active period, plus
+      the period count and the active period index.
+    - `:result`: the transactions of every period and the plots data.
+    """
+    @spec info(@for.t()) :: @for.preparation_info() | @for.sim_info() | @for.result_info()
     def info(
           %@for{
             step: :preparation,
@@ -388,16 +421,6 @@ defmodule Ecosim.Sim.Market do
       }
     end
 
-    @doc """
-    Returns information on the market adapted to the simulation step.
-    - active actors
-    - sellers list
-    - buyers list
-    - list of transactions
-    - periods
-    - active current_periods
-    """
-    @spec info(@for.t()) :: @for.sim_info()
     def info(%@for{step: :sim} = market) do
       active_period(market)
       |> Period.info()
@@ -409,7 +432,6 @@ defmodule Ecosim.Sim.Market do
       })
     end
 
-    @spec info(@for.t()) :: @for.result_info()
     def info(%@for{step: :result} = market) do
       %{
         step: market.step,
@@ -437,7 +459,7 @@ defmodule Ecosim.Sim.Market do
       %{market | periods: periods}
     end
 
-    @spec transactions_per_period(@for.t()) :: list()
+    @spec transactions_per_period(@for.t()) :: [{non_neg_integer(), [@for.transaction()]}]
     defp transactions_per_period(%@for{} = market) do
       market.periods
       |> Enum.with_index(fn entry, idx ->
@@ -445,7 +467,8 @@ defmodule Ecosim.Sim.Market do
       end)
     end
 
-    @spec market_plot_data(@for.t()) :: [list()]
+    # Supply and demand curves: [buyers, sellers], one point per actor.
+    @spec market_plot_data(@for.t()) :: [[@for.point()]]
     defp market_plot_data(%@for{} = market) do
       sellers =
         Enum.map(market.sellers, & &1.wt)
@@ -464,7 +487,7 @@ defmodule Ecosim.Sim.Market do
       [buyers, sellers]
     end
 
-    @spec price_per_transaction_plot(@for.t()) :: list()
+    @spec price_per_transaction_plot(@for.t()) :: [@for.point()]
     defp price_per_transaction_plot(%@for{} = market) do
       Enum.flat_map(market.periods, & &1.actions)
       |> Enum.filter(&(&1.action == :transact))
@@ -473,7 +496,7 @@ defmodule Ecosim.Sim.Market do
       end)
     end
 
-    @spec transaction_per_period_plot_data(@for.t()) :: list()
+    @spec transaction_per_period_plot_data(@for.t()) :: [@for.point()]
     defp transaction_per_period_plot_data(%@for{} = market) do
       market.periods
       |> Enum.with_index(fn period, idx ->
