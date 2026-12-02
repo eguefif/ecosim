@@ -4,7 +4,43 @@ Ecosim is a website that provides economic simulators for high school teachers a
 
 ## TODO
 
-- [ ] Check for uniqueness in participants list
+### Bot system
+
+See the moduledocs of `Ecosim.Bot` and `Ecosim.BotServer` for the design.
+
+- [ ] Simulation protocol
+    - [x] Replace `bot_update/2` with a pure `bot_action(sim_state, bot_name) :: {:ok, command, params} | :skip | :stop`
+    - [x] Return `:skip` when the simulation is not in a step where bots play (e.g. Market outside `:sim`)
+    - [ ] Implement `bot_action/2` for the Market (offer, accept, ...) and unit-test it
+    - [ ] Return `:stop` only for states that cannot be undone (e.g. the bot is no longer a participant), never for steps the teacher can go back from
+- [ ] SimServer / SimManager
+    - [x] `SimManager.bot_action/2` returns `:skip` until the simulation is created
+    - [x] `SimServer.bot_action/2` (a call): compute the action with `bot_action/2` and apply it through the same path as `update/3` (`apply_update/3`), broadcast included. Replies `:stop` or `:ok`
+    - [x] Add `SimServer.whereis/1` so bots can monitor the simulation
+    - [ ] Track which participants are bots (e.g. a `bots` field in `SimManager`)
+    - [ ] Start the bot processes in `create_simulation/1`, under the bots `DynamicSupervisor`
+    - [ ] Rename `monitor_participant_liveview` to `monitor_participant` so bots can reuse it
+- [ ] Bot module (`Ecosim.Bot`)
+    - [x] Keep it a pure struct: `sim_id`, `name`, `sim_ref`
+    - [x] Remove the `:idle`/`:running` state: the simulation decides with `:skip`
+    - [ ] Remove `Bot.update/1`, now unused
+- [ ] Bot server (`Ecosim.BotServer`)
+    - [ ] Add a `DynamicSupervisor` for bots in `Ecosim.Application`
+    - [ ] Start each bot under it with `restart: :temporary` (today: `GenServer.start/2`)
+    - [x] `handle_continue/2`: look up the SimServer pid, monitor it, subscribe, schedule the first tick. Stop if the simulation is already gone
+    - [x] `handle_info(:tick, ...)`: call `SimServer.bot_action/2`, then schedule the next tick in 1 to 3 random seconds. Stop on `:stop`
+    - [x] `handle_info({:DOWN, ...})`: stop when the SimServer stops
+    - [x] `handle_info(:simulation_finished, ...)`: stop when the simulation LiveView stops
+    - [x] Catch-all `handle_info/2` to ignore the simulation broadcasts
+    - [ ] Tests (`start_supervised!/1`): ignores broadcasts, stops on SimServer down, stops when no simulation, stops on `:stop`
+- [ ] Create page
+    - [ ] The "create bots" button adds bot names (e.g. "Bot 1") to `@participants`, so they go through the uniqueness check and survive `set_participants/2`
+    - [ ] Tell the SimServer which participants are bots
+
+- [ ] Add a pause button that send a pause to everybody
+    - [ ] Will change the state of the sim to ignore all update
+    - [ ] Will disable buttons action on liveviews
+    - [ ] Bots pause by themselves: `bot_action/2` returns `:skip` while the simulation is paused
 
 ### Join Code handling
 - [ ] Monitor simulation in a Genserver that monitor simulations.

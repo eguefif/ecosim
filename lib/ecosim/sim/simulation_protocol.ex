@@ -6,4 +6,7 @@ defprotocol Ecosim.Sim.SimulationProtocol do
 
   @spec info(t()) :: map()
   def info(sim)
+
+  @spec bot_action(t(), String.t()) :: {:ok, atom(), map()} | :skip | :stop
+  def bot_action(sim, bot_name)
 end

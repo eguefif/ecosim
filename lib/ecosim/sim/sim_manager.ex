@@ -357,4 +357,20 @@ defmodule Ecosim.Sim.SimManager do
   def route_path(%__MODULE__{type: :market, id: id}, participant_name) do
     ~p"/sim/join-market/#{id}?name=#{participant_name}"
   end
+
+  @doc """
+  Return the action bot `bot_name` wants to play, as computed by
+  `Ecosim.Sim.SimulationProtocol.bot_action/2`.
+
+  Returns `:skip` until `create_simulation/1` has been called. It does not
+  change the simulation: apply the action with `update/3`.
+  """
+  @spec bot_action(t(), String.t()) :: {:ok, atom(), map()} | :skip | :stop
+  def bot_action(sim, bot_name)
+
+  def bot_action(%__MODULE__{sim_state: nil}, _bot_name), do: :skip
+
+  def bot_action(%__MODULE__{} = sim, bot_name) do
+    Ecosim.Sim.SimulationProtocol.bot_action(sim.sim_state, bot_name)
+  end
 end

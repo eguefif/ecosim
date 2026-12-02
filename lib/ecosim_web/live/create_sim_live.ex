@@ -6,11 +6,6 @@ defmodule EcosimWeb.CreateSimLive do
   import EcosimWeb.CreateSimLive.ChooseModeComponent
   import EcosimWeb.CreateSimLive.AddParticipantsComponent
 
-  # TODO: add the multi mode
-  #     - show the join code
-  #     - implement an handle_info on :new_participant_sim from the gen server and retrieve the
-  #        participants list, display it.
-
   @impl true
   def render(assigns) do
     ~H"""
@@ -145,10 +140,6 @@ defmodule EcosimWeb.CreateSimLive do
     {:noreply, socket |> assign(:step, :choose_mode)}
   end
 
-  # Bot mode is not available yet: ignore it even if the event is sent by hand.
-  @impl true
-  def handle_event("choose-mode", %{"mode" => "bot"}, socket), do: {:noreply, socket}
-
   def handle_event("choose-mode", %{"mode" => mode}, socket) do
     :ok = Ecosim.Sim.SimServer.set_sim_mode(socket.assigns.sim, mode)
 
@@ -205,6 +196,10 @@ defmodule EcosimWeb.CreateSimLive do
            gettext("There is at least one duplicate participant name in the list.")
          )}
     end
+  end
+
+  def handle_event("create-bots", _, socket) do
+    {:noreply, socket}
   end
 
   # Participants upload (one-for-all mode) *********************************

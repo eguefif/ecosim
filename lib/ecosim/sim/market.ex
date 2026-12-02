@@ -507,5 +507,14 @@ defmodule Ecosim.Sim.Market do
         %{x: idx + 1, y: quantity}
       end)
     end
+
+    @spec bot_action(@for.t(), String.t()) :: {:ok, atom(), map()} | :skip | :stop
+    def bot_action(%@for{step: step} = _market, _bot_name) when step == :sim do
+      :skip
+    end
+
+    def bot_action(%@for{step: step} = _market, _bot_name) when step != :sim do
+      :skip
+    end
   end
 end

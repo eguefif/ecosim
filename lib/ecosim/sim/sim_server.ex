@@ -58,6 +58,14 @@ defmodule Ecosim.Sim.SimServer do
     end
   end
 
+  @doc """
+  Return the pid of simulation `id`, or `nil` if no simulation runs under `id`.
+
+  Use it to monitor the simulation from another process, e.g. a bot.
+  """
+  @spec whereis(sim_id()) :: pid() | nil
+  def whereis(id), do: GenServer.whereis(via(id))
+
   @spec via(sim_id()) :: {:via, Registry, {Ecosim.SimulationsRegistry, sim_id()}}
   defp via(id), do: {:via, Registry, {Ecosim.SimulationsRegistry, id}}
 
@@ -280,6 +288,22 @@ defmodule Ecosim.Sim.SimServer do
     GenServer.cast(via(id), {:subscribe, pid})
   end
 
+  @doc """
+  Let bot `bot_name` play once in simulation `id`.
+
+  The simulation decides the move with
+  `Ecosim.Sim.SimulationProtocol.bot_action/2` and applies it like a
+  participant's `update/3`, broadcast included.
+
+  Returns `:stop` when the simulation says the bot has nothing left to do, so
+  the bot process should stop. Returns `:ok` otherwise, including when the bot
+  skipped its turn or the simulation rejected its move.
+  """
+  @spec bot_action(sim_id(), String.t()) :: :ok | :stop
+  def bot_action(id, bot_name) do
+    GenServer.call(via(id), {:bot_action, bot_name})
+  end
+
   # Server ***************************************************************
 
   @impl true
@@ -340,13 +364,9 @@ defmodule Ecosim.Sim.SimServer do
   end
 
   def handle_call({:update, command, params}, _from, state) do
-    case SimManager.update(state, command, params) do
-      {:error, msg} ->
-        {:reply, {:error, msg}, state}
-
-      state ->
-        broadcast(:update, state)
-        {:reply, {:ok, SimManager.info(state)}, state}
+    case apply_update(state, command, params) do
+      {:ok, state} -> {:reply, {:ok, SimManager.info(state)}, state}
+      {:error, msg} -> {:reply, {:error, msg}, state}
     end
   end
 
@@ -393,6 +413,23 @@ defmodule Ecosim.Sim.SimServer do
     {:reply, :ok, sim}
   end
 
+  def handle_call({:bot_action, bot_name}, _from, state) do
+    case SimManager.bot_action(state, bot_name) do
+      {:ok, command, params} ->
+        case apply_update(state, command, params) do
+          {:ok, state} -> {:reply, :ok, state}
+          # The simulation rejected the move: keep the state unchanged.
+          {:error, _msg} -> {:reply, :ok, state}
+        end
+
+      :skip ->
+        {:reply, :ok, state}
+
+      :stop ->
+        {:reply, :stop, state}
+    end
+  end
+
   # handle_cast ************************************************************
   @impl true
   def handle_cast(:inspect, state) do
@@ -401,6 +438,19 @@ defmodule Ecosim.Sim.SimServer do
 
   def handle_cast({:subscribe, pid}, state) do
     {:noreply, state |> SimManager.subscribe(pid)}
+  end
+
+  # Apply `command` to the simulation and broadcast `:update` to the
+  # subscribers if it succeeds. Shared by participants' and bots' updates.
+  defp apply_update(state, command, params) do
+    case SimManager.update(state, command, params) do
+      {:error, msg} ->
+        {:error, msg}
+
+      state ->
+        broadcast(:update, state)
+        {:ok, state}
+    end
   end
 
   # handle_info *************************************************************

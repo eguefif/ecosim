@@ -26,6 +26,11 @@ defmodule EcosimWeb.CreateSimLive.AddParticipantsComponent do
       join_code={@join_code}
       participants={@participants}
     />
+    <.add_participants_bot
+      :if={@mode == "bot"}
+      join_code={@join_code}
+      participants={@participants}
+    />
     """
   end
 
@@ -170,6 +175,20 @@ defmodule EcosimWeb.CreateSimLive.AddParticipantsComponent do
         <span class="loading loading-dots loading-sm"></span>
         {gettext("No participant has joined yet")}
       </p>
+    </div>
+    """
+  end
+
+  # Add participant bot *******************************************
+
+  def add_participants_bot(assigns) do
+    ~H"""
+    <div class="flex flex-col gap-[32px]">
+      {gettext("This simulation will create 30 bots and add them to the simulation.")}
+      <button
+        class="btn btn-secondary"
+        phx-click="create-bots"
+      >{gettext("create bots")}</button>
     </div>
     """
   end
