@@ -509,12 +509,117 @@ defmodule Ecosim.Sim.Market do
     end
 
     @spec bot_action(@for.t(), String.t()) :: {:ok, atom(), map()} | :skip | :stop
-    def bot_action(%@for{step: step} = _market, _bot_name) when step == :sim do
-      :skip
+    def bot_action(%@for{step: step} = market, bot_name) when step == :sim do
+      case bot_active?(market, bot_name) do
+        {:ok, actor} -> action(market, actor)
+        _ -> :skip
+      end
     end
 
-    def bot_action(%@for{step: step} = _market, _bot_name) when step != :sim do
-      :skip
+    def bot_action(%@for{step: step} = _, _) when step in [:preparation, :result], do: :skip
+
+    @spec bot_active?(@for.t(), String.t()) :: {:ok, Actor.t()} | :inactive
+    defp bot_active?(%@for{} = market, bot_name) do
+      active_period(market)
+      |> Period.info()
+      |> Map.get(:active_actors)
+      |> Enum.find(:inactive, &(&1.name == bot_name))
+      |> then(&if &1 != :inactive, do: {:ok, &1}, else: &1)
+    end
+
+    @spec action(@for.t(), Actor.t()) :: tuple()
+    defp action(%@for{} = market, %Actor{} = actor) do
+      case try_to_take_an_offer(market, actor) do
+        {:take, offer} -> {:ok, :accept, create_accept_params(market, actor, offer)}
+        :offer -> {:ok, :offer, create_offer_params(market, actor)}
+      end
+    end
+
+    # @spec try_to_take_an_offer() ::
+    defp try_to_take_an_offer(market, %Actor{type: :buyer, wt: wt}) do
+      if offer?(market, :seller) && take_or_offer() do
+        offer = info_from_active_period(market) |> Map.get(:buyers) |> List.first()
+        if offer.price > wt, do: :offer, else: {:take, offer}
+      else
+        :offer
+      end
+    end
+
+    defp try_to_take_an_offer(market, %Actor{type: :seller, wt: wt}) do
+      if offer?(market, :buyer) && take_or_offer() do
+        offer = info_from_active_period(market) |> Map.get(:buyers) |> List.first()
+        if offer.price < wt, do: :offer, else: {:take, offer}
+      else
+        :offer
+      end
+    end
+
+    # Returns true if there is a buyer's offer
+    defp offer?(%@for{} = market, :buyer) do
+      info_from_active_period(market)
+      |> Map.get(:buyers)
+      |> then(&(length(&1) > 0))
+    end
+
+    # Returns true if there is a sellers's offer
+    defp offer?(%@for{} = market, :seller) do
+      info_from_active_period(market)
+      |> Map.get(:sellers)
+      |> then(&(length(&1) > 0))
+    end
+
+    defp take_or_offer() do
+      if :rand.uniform(2) == 1, do: :take, else: :offer
+    end
+
+    defp info_from_active_period(%@for{} = market) do
+      active_period(market) |> Period.info()
+    end
+
+    # @spec create_offer_params() ::
+    defp create_offer_params(%@for{} = market, %Actor{} = actor) do
+      %{actor: actor, price: price(market, actor)}
+    end
+
+    # @spec price() ::
+    defp price(%@for{} = market, %Actor{type: :seller} = actor) do
+      last_actor_offer =
+        market
+        |> info_from_active_period()
+        |> Map.get(:sellers)
+        |> Enum.find(&(&1.name == actor.name))
+
+      if last_actor_offer == nil do
+        actor.wt + :rand.uniform(15)
+      else
+        if last_actor_offer.price == actor.wt, do: actor.wt, else: last_actor_offer.price - 1
+      end
+    end
+
+    # @spec price() ::
+    defp price(%@for{} = market, %Actor{type: :buyer} = actor) do
+      last_actor_offer =
+        market
+        |> info_from_active_period()
+        |> Map.get(:buyers)
+        |> Enum.find(&(&1.name == actor.name))
+
+      if last_actor_offer == nil do
+        actor.wt - :rand.uniform(15)
+      else
+        if last_actor_offer.price == actor.wt, do: actor.wt, else: last_actor_offer.price + 1
+      end
+    end
+
+    # @spec create_accept_params() ::
+    defp create_accept_params(%@for{} = market, %Actor{type: :seller} = actor, offer) do
+      buyer = market.buyers |> Enum.find(&(&1 == offer.name))
+      %{buyer: buyer, seller: actor, price: offer.price}
+    end
+
+    defp create_accept_params(%@for{} = market, %Actor{type: :buyer} = actor, offer) do
+      seller = market.sellers |> Enum.find(&(&1 == offer.name))
+      %{seller: seller, buyer: actor, price: offer.price}
     end
   end
 end
