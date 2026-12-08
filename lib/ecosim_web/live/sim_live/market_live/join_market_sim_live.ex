@@ -8,7 +8,7 @@ defmodule EcosimWeb.SimLive.MarketLive.JoinMarketSimLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
+    <Layouts.app flash={@flash} current_scope={@current_scope} lock_locale>
       <.header>
         {title(@simulation_status)} - {@name}
       </.header>

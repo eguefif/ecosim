@@ -31,6 +31,14 @@ defmodule EcosimWeb.Layouts do
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
 
+  attr :lock_locale, :boolean,
+    default: false,
+    doc: """
+    disable the language toggle while the page is shown. Use it on pages that
+    run a simulation: switching language reloads the page, which stops the
+    simulation.
+    """
+
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -42,6 +50,51 @@ defmodule EcosimWeb.Layouts do
     </main>
 
     <.flash_group flash={@flash} />
+    <.locale_lock :if={@lock_locale} />
+    """
+  end
+
+  @doc """
+  Disables the language toggles (`locale_toggle/1`) while it is on the page.
+
+  The toggles are in the root layout, which LiveView never re-renders, so a
+  hook locks them when it mounts and unlocks them when it is destroyed, e.g.
+  when navigating to a page without it.
+  """
+  def locale_lock(assigns) do
+    ~H"""
+    <div
+      id="locale-lock"
+      hidden
+      phx-hook=".LocaleLock"
+      data-message={gettext("The language cannot be changed during a simulation.")}
+    >
+    </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".LocaleLock">
+      export default {
+        mounted() { this.lock(true) },
+        destroyed() { this.lock(false) },
+        lock(locked) {
+          document.querySelectorAll("[data-locale-toggle]").forEach(toggle => {
+            toggle.toggleAttribute("data-locked", locked)
+            if (locked) {
+              toggle.setAttribute("title", this.el.dataset.message)
+            } else {
+              toggle.removeAttribute("title")
+            }
+            toggle.querySelectorAll("a").forEach(link => {
+              if (locked) {
+                link.setAttribute("aria-disabled", "true")
+                link.setAttribute("tabindex", "-1")
+              } else {
+                link.removeAttribute("aria-disabled")
+                link.removeAttribute("tabindex")
+              }
+            })
+          })
+        }
+      }
+    </script>
     """
   end
 
@@ -135,7 +188,8 @@ defmodule EcosimWeb.Layouts do
   Provides a language selector (French / English).
 
   Each option links to the locale controller, which stores the choice in the
-  session and redirects back to the current page.
+  session and redirects back to the current page. It is disabled on pages
+  that render `locale_lock/1`.
   """
   attr :locale, :string, default: nil
 
@@ -152,6 +206,7 @@ defmodule EcosimWeb.Layouts do
     ~H"""
     <div
       id={"#{@id_prefix}-toggle"}
+      data-locale-toggle
       class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full"
       aria-label={gettext("Language")}
     >

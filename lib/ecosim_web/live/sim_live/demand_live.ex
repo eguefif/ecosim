@@ -18,7 +18,7 @@ defmodule EcosimWeb.SimLive.DemandLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
+    <Layouts.app flash={@flash} current_scope={@current_scope} lock_locale>
       <.header>
         {gettext("Demand curve")}
         <span :if={@mode} class="font-normal opacity-60">({mode_label(@mode)})</span>

@@ -63,8 +63,8 @@ msgstr "Déjà inscrit ?"
 msgid "An email was sent to %{email}, please access it to confirm your account."
 msgstr "Un courriel a été envoyé à %{email}, veuillez le consulter pour confirmer votre compte."
 
-#: lib/ecosim_web/components/layouts.ex:75
-#: lib/ecosim_web/components/layouts.ex:90
+#: lib/ecosim_web/components/layouts.ex:128
+#: lib/ecosim_web/components/layouts.ex:143
 #, elixir-autogen, elixir-format
 msgid "Attempting to reconnect"
 msgstr "Tentative de reconnexion"
@@ -215,7 +215,7 @@ msgstr "Rejoindre une simulation"
 msgid "Keep me logged in on this device"
 msgstr "Rester connecté sur cet appareil"
 
-#: lib/ecosim_web/components/layouts.ex:156
+#: lib/ecosim_web/components/layouts.ex:211
 #: lib/ecosim_web/components/layouts/root.html.heex:94
 #, elixir-autogen, elixir-format
 msgid "Language"
@@ -343,7 +343,7 @@ msgstr "Inscrivez-vous"
 msgid "Simulate a market following Vernon Smith's 1962 protocol."
 msgstr "Simuler un marché selon le protocole de Vernon Smith de 1962."
 
-#: lib/ecosim_web/components/layouts.ex:82
+#: lib/ecosim_web/components/layouts.ex:135
 #, elixir-autogen, elixir-format
 msgid "Something went wrong!"
 msgstr "Une erreur est survenue !"
@@ -409,7 +409,7 @@ msgstr "Défaire"
 msgid "Upload"
 msgstr "Téléverser"
 
-#: lib/ecosim_web/components/layouts.ex:67
+#: lib/ecosim_web/components/layouts.ex:120
 #, elixir-autogen, elixir-format
 msgid "We can't find the internet"
 msgstr "Impossible de joindre Internet"
@@ -1065,3 +1065,8 @@ msgstr "Ligne"
 #, elixir-autogen, elixir-format
 msgid "Steps"
 msgstr "Escalier"
+
+#: lib/ecosim_web/components/layouts.ex:70
+#, elixir-autogen, elixir-format
+msgid "The language cannot be changed during a simulation."
+msgstr "La langue ne peut pas être changée pendant une simulation."

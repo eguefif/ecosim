@@ -16,7 +16,7 @@ defmodule EcosimWeb.SimLive.DemandLive.JoinDemandSimLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
+    <Layouts.app flash={@flash} current_scope={@current_scope} lock_locale>
       <div class="mx-auto flex w-full max-w-md flex-col gap-6">
         <.header>
           {gettext("Demand curve")}

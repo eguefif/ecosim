@@ -63,8 +63,8 @@ msgstr ""
 msgid "An email was sent to %{email}, please access it to confirm your account."
 msgstr ""
 
-#: lib/ecosim_web/components/layouts.ex:75
-#: lib/ecosim_web/components/layouts.ex:90
+#: lib/ecosim_web/components/layouts.ex:128
+#: lib/ecosim_web/components/layouts.ex:143
 #, elixir-autogen, elixir-format
 msgid "Attempting to reconnect"
 msgstr ""
@@ -215,7 +215,7 @@ msgstr ""
 msgid "Keep me logged in on this device"
 msgstr ""
 
-#: lib/ecosim_web/components/layouts.ex:156
+#: lib/ecosim_web/components/layouts.ex:211
 #: lib/ecosim_web/components/layouts/root.html.heex:94
 #, elixir-autogen, elixir-format
 msgid "Language"
@@ -343,7 +343,7 @@ msgstr ""
 msgid "Simulate a market following Vernon Smith's 1962 protocol."
 msgstr ""
 
-#: lib/ecosim_web/components/layouts.ex:82
+#: lib/ecosim_web/components/layouts.ex:135
 #, elixir-autogen, elixir-format
 msgid "Something went wrong!"
 msgstr ""
@@ -409,7 +409,7 @@ msgstr ""
 msgid "Upload"
 msgstr ""
 
-#: lib/ecosim_web/components/layouts.ex:67
+#: lib/ecosim_web/components/layouts.ex:120
 #, elixir-autogen, elixir-format
 msgid "We can't find the internet"
 msgstr ""
@@ -1064,4 +1064,9 @@ msgstr ""
 #: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:215
 #, elixir-autogen, elixir-format
 msgid "Steps"
+msgstr ""
+
+#: lib/ecosim_web/components/layouts.ex:70
+#, elixir-autogen, elixir-format
+msgid "The language cannot be changed during a simulation."
 msgstr ""
