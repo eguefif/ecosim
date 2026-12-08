@@ -54,6 +54,11 @@ defmodule Ecosim.Sim.SimManagerTest do
       sim = SimManager.update(sim, :add_item, %{name: "Coffee"})
       assert %{items: [%{name: "Coffee"}]} = SimManager.info(sim)
     end
+
+    test "route_path/1 points to the demand LiveView" do
+      assert new_sim() |> SimManager.set_sim(:demand) |> SimManager.route_path() ==
+               "/sim/demand/1"
+    end
   end
 
   describe "remove_participant_from_ref/2" do

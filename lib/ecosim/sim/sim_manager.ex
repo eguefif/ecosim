@@ -364,6 +364,7 @@ defmodule Ecosim.Sim.SimManager do
   @spec route_path(t()) :: String.t()
   @spec route_path(t(), String.t()) :: String.t()
   def route_path(%__MODULE__{type: :market, id: id}), do: ~p"/sim/market/#{id}"
+  def route_path(%__MODULE__{type: :demand, id: id}), do: ~p"/sim/demand/#{id}"
 
   def route_path(%__MODULE__{type: :market, id: id}, participant_name) do
     ~p"/sim/join-market/#{id}?name=#{participant_name}"

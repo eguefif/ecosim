@@ -76,6 +76,7 @@ defmodule EcosimWeb.Router do
       scope "/sim", SimLive do
         live "/market/:sim_id", MarketLive, :index
         live "/join-market/:sim_id", MarketLive.JoinMarketSimLive, :index
+        live "/demand/:sim_id", DemandLive, :index
       end
     end
 
