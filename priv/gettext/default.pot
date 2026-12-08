@@ -193,7 +193,7 @@ msgstr ""
 msgid "In this mode, one user provides the list of economic actors and records every action."
 msgstr ""
 
-#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:65
+#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:67
 #, elixir-autogen, elixir-format
 msgid "In this mode, one user runs the simulation with bots."
 msgstr ""
@@ -290,7 +290,7 @@ msgstr ""
 msgid "One user for all"
 msgstr ""
 
-#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:62
+#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:63
 #: lib/ecosim_web/live/sim_live/demand_live.ex:57
 #: lib/ecosim_web/live/sim_live/market_live.ex:63
 #, elixir-autogen, elixir-format
@@ -1055,4 +1055,9 @@ msgstr ""
 #: lib/ecosim_web/live/sim_live/demand_live/preparation_live.ex:42
 #, elixir-autogen, elixir-format
 msgid "e.g. A cup of coffee"
+msgstr ""
+
+#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:64
+#, elixir-autogen, elixir-format
+msgid "Coming soon"
 msgstr ""

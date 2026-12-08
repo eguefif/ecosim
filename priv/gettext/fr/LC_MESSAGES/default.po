@@ -193,7 +193,7 @@ msgstr "Dans ce mode, les utilisateurs utilisent leur propre appareil et rejoign
 msgid "In this mode, one user provides the list of economic actors and records every action."
 msgstr "Dans ce mode, un utilisateur fournit une liste des acteurs économiques et s'occupe d'enregistrer toutes les actions."
 
-#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:65
+#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:67
 #, elixir-autogen, elixir-format
 msgid "In this mode, one user runs the simulation with bots."
 msgstr "Dans ce mode, un utilisateur fait la simulation avec des bots."
@@ -290,7 +290,7 @@ msgstr "Nouveau mot de passe"
 msgid "One user for all"
 msgstr "Un utilisateur pour tous"
 
-#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:62
+#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:63
 #: lib/ecosim_web/live/sim_live/demand_live.ex:57
 #: lib/ecosim_web/live/sim_live/market_live.ex:63
 #, elixir-autogen, elixir-format
@@ -1056,3 +1056,8 @@ msgstr "créer les bots"
 #, elixir-autogen, elixir-format
 msgid "e.g. A cup of coffee"
 msgstr "ex. : Une tasse de café"
+
+#: lib/ecosim_web/live/create_sim_live/choose_mode_component.ex:64
+#, elixir-autogen, elixir-format
+msgid "Coming soon"
+msgstr "Bientôt disponible"

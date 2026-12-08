@@ -51,15 +51,17 @@ defmodule EcosimWeb.CreateSimLive.ChooseModeComponent do
         </div>
       </div>
 
+      <%!-- Disabled until bots are started by the simulation (see Ecosim.BotServer). --%>
       <div>
         <div
           id="mode-bot"
-          class="card bg-base-100 w-[256px] h-[192px] shadow-md  hover:scale-104 duration-200 transition-transform ease-in-out hover:pointer"
-          phx-click={go("choose-mode", %{mode: "bot"})}
+          class="card bg-base-100 w-[256px] h-[192px] shadow-md opacity-50 cursor-not-allowed"
+          aria-disabled="true"
         >
           <div class="card-body">
             <h2 class="card-title">
               {gettext("One user with bots")}
+              <span class="badge badge-sm badge-ghost">{gettext("Coming soon")}</span>
             </h2>
             <p>
               {gettext("In this mode, one user runs the simulation with bots.")}
