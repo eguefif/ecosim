@@ -1,6 +1,6 @@
 defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
   @moduledoc """
-  Result step of the demand simulation: the demand curve of every item,
+  Result step of the demand simulation: one demand curve per item,
   the raw bids with each item's demand schedule, and a CSV download of the bids.
 
   The parent LiveView must handle the `click-tab` and `restart-sim` events.
@@ -74,17 +74,7 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
 
   def graphs(assigns) do
     ~H"""
-    <div id="result-graphs" class="flex flex-col gap-8">
-      <LineChartLive.plot_line
-        id="demand-chart-all"
-        title={gettext("Demand curves")}
-        labels={Enum.map(@info.items, & &1.name)}
-        values={Enum.map(@info.items, & &1.curve)}
-        stepped="before"
-        x_title={gettext("Quantity")}
-        y_title={gettext("Price")}
-      />
-
+    <div id="result-graphs">
       <div class="flex flex-wrap gap-6 sm:gap-8">
         <div :for={item <- @info.items} class="min-w-0 grow basis-[24rem]">
           <LineChartLive.plot_line

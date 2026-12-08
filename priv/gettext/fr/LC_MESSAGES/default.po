@@ -681,9 +681,8 @@ msgstr "Période"
 msgid "Periods"
 msgstr "Périodes"
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:85
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:98
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:165
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:88
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:155
 #: lib/ecosim_web/live/sim_live/market_live/results_live.ex:109
 #, elixir-autogen, elixir-format
 msgid "Price"
@@ -846,13 +845,13 @@ msgstr "Ajoutez d'abord au moins un article."
 msgid "Add the items participants will price. They are shown one at a time, in this order."
 msgstr "Ajoutez les articles dont les participants donneront le prix. Ils sont présentés un par un, dans cet ordre."
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:194
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:184
 #, elixir-autogen, elixir-format
 msgid "Average"
 msgstr "Moyenne"
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:122
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:193
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:112
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:183
 #, elixir-autogen, elixir-format
 msgid "Bids"
 msgstr "Offres"
@@ -862,7 +861,7 @@ msgstr "Offres"
 msgid "Build demand curves from the maximum price each participant would pay."
 msgstr "Construire des courbes de demande à partir du prix maximum que chaque participant est prêt à payer."
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:94
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:84
 #, elixir-autogen, elixir-format
 msgid "Demand"
 msgstr "Demande"
@@ -873,12 +872,7 @@ msgstr "Demande"
 msgid "Demand curve"
 msgstr "Courbe de demande"
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:80
-#, elixir-autogen, elixir-format
-msgid "Demand curves"
-msgstr "Courbes de demande"
-
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:152
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:142
 #, elixir-autogen, elixir-format
 msgid "Demand schedules"
 msgstr "Barèmes de demande"
@@ -894,7 +888,7 @@ msgstr "Chaque participant donne le prix maximum qu'il est prêt à payer pour c
 msgid "Enter a price of 0 or more."
 msgstr "Entrez un prix supérieur ou égal à 0."
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:154
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:144
 #, elixir-autogen, elixir-format
 msgid "For each price, the number of participants willing to pay at least that price."
 msgstr "Pour chaque prix, le nombre de participants prêts à payer au moins ce prix."
@@ -910,12 +904,12 @@ msgstr "Article %{position} / %{count}"
 msgid "Items"
 msgstr "Articles"
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:196
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:186
 #, elixir-autogen, elixir-format
 msgid "Max"
 msgstr "Max"
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:195
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:185
 #, elixir-autogen, elixir-format
 msgid "Min"
 msgstr "Min"
@@ -925,8 +919,8 @@ msgstr "Min"
 msgid "Next item"
 msgstr "Article suivant"
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:106
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:175
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:96
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:165
 #, elixir-autogen, elixir-format
 msgid "No bids"
 msgstr "Aucune offre"
@@ -936,7 +930,7 @@ msgstr "Aucune offre"
 msgid "No item yet. Add at least one item to start."
 msgstr "Aucun article pour l'instant. Ajoutez au moins un article pour commencer."
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:127
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:117
 #, elixir-autogen, elixir-format
 msgid "Participant"
 msgstr "Participant"
@@ -951,9 +945,8 @@ msgstr "Participants"
 msgid "Previous"
 msgstr "Précédent"
 
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:84
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:97
-#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:166
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:87
+#: lib/ecosim_web/live/sim_live/demand_live/results_live.ex:156
 #, elixir-autogen, elixir-format
 msgid "Quantity"
 msgstr "Quantité"
