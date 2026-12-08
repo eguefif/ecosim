@@ -48,7 +48,12 @@ defmodule EcosimWeb.SimLive.DemandLive do
 
       <Sim.sim :if={@info.step == :sim} info={@info} mode={@mode} />
 
-      <Results.result :if={@info.step == :result} info={@info} result_tab={@result_tab} />
+      <Results.result
+        :if={@info.step == :result}
+        info={@info}
+        result_tab={@result_tab}
+        chart_styles={@chart_styles}
+      />
     </Layouts.app>
     """
   end
@@ -69,6 +74,7 @@ defmodule EcosimWeb.SimLive.DemandLive do
      |> assign(:mode, SimServer.mode(sim_id))
      |> assign(:info, SimServer.info(sim_id))
      |> assign(:result_tab, :graphs)
+     |> assign(:chart_styles, %{})
      |> assign_item_form(%{"name" => ""})}
   end
 
@@ -130,6 +136,18 @@ defmodule EcosimWeb.SimLive.DemandLive do
 
   def handle_event("click-tab", %{"tab" => tab}, socket) when tab in ["graphs", "raw"] do
     {:noreply, assign(socket, :result_tab, String.to_existing_atom(tab))}
+  end
+
+  def handle_event("chart-style", %{"item" => item_id, "style" => style}, socket)
+      when style in ["steps", "line"] do
+    chart_styles =
+      Map.put(
+        socket.assigns.chart_styles,
+        String.to_integer(item_id),
+        String.to_existing_atom(style)
+      )
+
+    {:noreply, assign(socket, :chart_styles, chart_styles)}
   end
 
   defp update_sim(socket, command, params \\ %{}) do

@@ -159,10 +159,11 @@ defmodule Ecosim.DemandTest do
       assert coffee.bids == %{"Alice" => 3, "Bob" => 5, "Carol" => 3}
       assert coffee.schedule == [%{price: 5, quantity: 1}, %{price: 3, quantity: 3}]
       assert coffee.curve == [%{x: 0, y: 5}, %{x: 1, y: 5}, %{x: 3, y: 3}]
+      assert coffee.line == [%{x: 1, y: 5}, %{x: 3, y: 3}]
       assert %{count: 3, min: 3, max: 5, mean: mean} = coffee.stats
       assert_in_delta mean, 11 / 3, 0.0001
 
-      assert %{bids: bids, schedule: [], curve: [], stats: nil} = book
+      assert %{bids: bids, schedule: [], curve: [], line: [], stats: nil} = book
       assert bids == %{}
     end
   end

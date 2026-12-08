@@ -67,6 +67,7 @@ defmodule Ecosim.Sim.Demand do
           bids: %{String.t() => price()},
           schedule: [schedule_line()],
           curve: [point()],
+          line: [point()],
           stats: %{count: non_neg_integer(), min: price(), max: price(), mean: float()} | nil
         }
 
@@ -136,8 +137,23 @@ defmodule Ecosim.Sim.Demand do
   def curve([]), do: []
 
   def curve(prices) do
-    [first | _] = schedule = schedule(prices)
-    [%{x: 0, y: first.price} | Enum.map(schedule, &%{x: &1.quantity, y: &1.price})]
+    case line(prices) do
+      [] -> []
+      [first | _] = points -> [%{first | x: 0} | points]
+    end
+  end
+
+  @doc """
+  Return the points of the continuous demand curve of `prices`: one point per
+  line of the demand schedule, with the quantity on x and the price on y, to
+  plot as straight segments.
+
+      iex> Ecosim.Sim.Demand.line([5, 10, 5])
+      [%{x: 1, y: 10}, %{x: 3, y: 5}]
+  """
+  @spec line([price()]) :: [point()]
+  def line(prices) do
+    prices |> schedule() |> Enum.map(&%{x: &1.quantity, y: &1.price})
   end
 
   defimpl Ecosim.Sim.SimulationProtocol do
@@ -256,7 +272,8 @@ defmodule Ecosim.Sim.Demand do
     - `:preparation`: the items.
     - `:sim`: the items, the current item with its position, and the bids on
       the current item (`current_bids`, by participant name).
-    - `:result`: for each item, its bids, demand schedule, demand curve and
+    - `:result`: for each item, its bids, demand schedule, demand curve as
+      steps (`curve`) and as a continuous line (`line`), and
       statistics (`nil` without bids).
     """
     @spec info(Demand.t()) :: Demand.preparation_info() | Demand.sim_info() | Demand.result_info()
@@ -293,6 +310,7 @@ defmodule Ecosim.Sim.Demand do
         bids: bids,
         schedule: Demand.schedule(prices),
         curve: Demand.curve(prices),
+        line: Demand.line(prices),
         stats: stats(prices)
       })
     end

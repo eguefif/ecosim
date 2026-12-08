@@ -15,6 +15,10 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
   attr :info, :map, required: true, doc: "the demand simulation's result info"
   attr :result_tab, :atom, required: true, doc: ":graphs or :raw"
 
+  attr :chart_styles, :map,
+    default: %{},
+    doc: "the chart style of each item id, :steps (the default) or :line"
+
   def result(assigns) do
     ~H"""
     <div id="demand-results" class="flex flex-col gap-4">
@@ -50,7 +54,7 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
           checked={@result_tab == :graphs && "checked"}
         />
         <div class="tab-content bg-base-100 border-base-300 p-3 sm:p-6">
-          <.graphs info={@info} />
+          <.graphs info={@info} chart_styles={@chart_styles} />
         </div>
 
         <input
@@ -71,19 +75,44 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
   end
 
   attr :info, :map, required: true
+  attr :chart_styles, :map, default: %{}
 
   def graphs(assigns) do
     ~H"""
     <div id="result-graphs">
       <div class="flex flex-wrap gap-6 sm:gap-8">
-        <div :for={item <- @info.items} class="min-w-0 grow basis-[24rem]">
+        <div
+          :for={item <- @info.items}
+          id={"demand-graph-#{item.id}"}
+          class="flex min-w-0 grow basis-[24rem] flex-col gap-2"
+        >
+          <div :if={item.curve != []} class="flex justify-end">
+            <div role="tablist" class="tabs tabs-box tabs-xs">
+              <button
+                :for={{value, label} <- chart_style_options()}
+                id={"chart-style-#{item.id}-#{value}"}
+                role="tab"
+                class={[
+                  "tab transition-colors",
+                  chart_style(@chart_styles, item) == value && "tab-active"
+                ]}
+                phx-click="chart-style"
+                phx-value-item={item.id}
+                phx-value-style={value}
+              >
+                {label}
+              </button>
+            </div>
+          </div>
+          <%!-- The canvas is managed by the chart hook: its id changes with the
+               style, so switching style mounts a new chart. --%>
           <LineChartLive.plot_line
             :if={item.curve != []}
-            id={"demand-chart-#{item.id}"}
+            id={"demand-chart-#{item.id}-#{chart_style(@chart_styles, item)}"}
             title={item.name}
             labels={[gettext("Demand")]}
-            values={[item.curve]}
-            stepped="before"
+            values={[chart_values(@chart_styles, item)]}
+            stepped={chart_style(@chart_styles, item) == :steps && "before"}
             x_title={gettext("Quantity")}
             y_title={gettext("Price")}
           />
@@ -171,6 +200,19 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
       </section>
     </div>
     """
+  end
+
+  defp chart_style(chart_styles, item), do: Map.get(chart_styles, item.id, :steps)
+
+  defp chart_values(chart_styles, item) do
+    case chart_style(chart_styles, item) do
+      :steps -> item.curve
+      :line -> item.line
+    end
+  end
+
+  defp chart_style_options do
+    [steps: gettext("Steps"), line: gettext("Line")]
   end
 
   # Everyone who bid on at least one item, including participants who left.
