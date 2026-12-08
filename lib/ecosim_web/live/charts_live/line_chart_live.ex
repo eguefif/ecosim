@@ -4,7 +4,14 @@ defmodule EcosimWeb.ChartsLive.LineChartLive do
   attr :id, :string, required: true, doc: "DOM id of the chart's canvas"
   attr :title, :string, required: true
   attr :labels, :list, required: true
-  attr :values, :list, doc: "[[x1, y1], [x2, y2]...]"
+  attr :values, :list, doc: "one list of points per label: [[%{x: x, y: y}, ...], ...]"
+
+  attr :stepped, :any,
+    default: false,
+    doc: ~s(Chart.js `stepped` option: false, "before" or "after")
+
+  attr :x_title, :string, default: nil, doc: "title of the x axis"
+  attr :y_title, :string, default: nil, doc: "title of the y axis"
 
   def plot_line(assigns) do
     ~H"""
@@ -18,7 +25,16 @@ defmodule EcosimWeb.ChartsLive.LineChartLive do
           id={@id}
           phx-hook=".LineChart"
           phx-update="ignore"
-          data-chart={Jason.encode!(%{title: @title, labels: @labels, values: @values})}
+          data-chart={
+            Jason.encode!(%{
+              title: @title,
+              labels: @labels,
+              values: @values,
+              stepped: @stepped,
+              x_title: @x_title,
+              y_title: @y_title
+            })
+          }
         ></canvas>
       </div>
     </figure>
@@ -28,12 +44,13 @@ defmodule EcosimWeb.ChartsLive.LineChartLive do
 
         export default {
           mounted() {
-            const {labels, values} = JSON.parse(this.el.dataset.chart)
+            const {labels, values, stepped, x_title, y_title} = JSON.parse(this.el.dataset.chart)
 
             const datasets = labels.map((label, i) => ({
               label: label,
               data: values[i] || [],
-              borderWidth: 1
+              borderWidth: stepped ? 2 : 1,
+              stepped: stepped
             }))
 
             // Fit the x axis to the data (e.g. 1..12 transactions) instead of
@@ -57,7 +74,11 @@ defmodule EcosimWeb.ChartsLive.LineChartLive do
                     type: "linear",
                     min: xs.length ? Math.min(...xs) : undefined,
                     max: xs.length ? Math.max(...xs) : undefined,
-                    ticks: {precision: 0}
+                    ticks: {precision: 0},
+                    title: {display: !!x_title, text: x_title}
+                  },
+                  y: {
+                    title: {display: !!y_title, text: y_title}
                   }
                 }
               }
