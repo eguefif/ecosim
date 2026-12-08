@@ -370,6 +370,10 @@ defmodule Ecosim.Sim.SimManager do
     ~p"/sim/join-market/#{id}?name=#{participant_name}"
   end
 
+  def route_path(%__MODULE__{type: :demand, id: id}, participant_name) do
+    ~p"/sim/join-demand/#{id}?name=#{participant_name}"
+  end
+
   @doc """
   Return the action bot `bot_name` wants to play, as computed by
   `Ecosim.Sim.SimulationProtocol.bot_action/2`.

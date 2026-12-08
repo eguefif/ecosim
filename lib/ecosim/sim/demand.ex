@@ -155,9 +155,10 @@ defmodule Ecosim.Sim.Demand do
       first item.
     - `:next_item`, `:previous_item`: change the current item. Only in `:sim`.
       Nothing happens past the first or last item.
-    - `:bid`: params `%{participant: name, price: price}`. Set the
-      participant's bid on the current item, replacing the previous one. Only
-      in `:sim`.
+    - `:bid`: params `%{participant: name, price: price}`, with an optional
+      `item_id`. Set the participant's bid on the current item, replacing the
+      previous one. Only in `:sim`. When `item_id` is given and is no longer
+      the current item (the teacher moved on), the bid is rejected.
     - `:restart_sim`: remove every bid and go back to the first item of the
       `:sim` step. The items are kept.
 
@@ -167,6 +168,7 @@ defmodule Ecosim.Sim.Demand do
     - `:empty_name`, `:duplicate_item`: invalid `:add_item` name.
     - `:no_items`: `:step_forward` or `:restart_sim` without items.
     - `:invalid_price`: the price is not a number greater than or equal to 0.
+    - `:item_changed`: the bid's `item_id` is not the current item.
     """
     @spec update(Demand.t(), Demand.command(), map()) :: {:ok, Demand.t()} | {:error, atom()}
     def update(%Demand{step: :preparation} = sim, :add_item, %{name: name})
@@ -226,11 +228,16 @@ defmodule Ecosim.Sim.Demand do
       {:ok, %Demand{sim | current_item_index: max(sim.current_item_index - 1, 0)}}
     end
 
-    def update(%Demand{step: :sim} = sim, :bid, %{participant: name, price: price})
+    def update(%Demand{step: :sim} = sim, :bid, %{participant: name, price: price} = params)
         when is_binary(name) and is_number(price) and price >= 0 do
       %{id: item_id} = current_item(sim)
-      bids = Map.update(sim.bids, item_id, %{name => price}, &Map.put(&1, name, price))
-      {:ok, %Demand{sim | bids: bids}}
+
+      if Map.get(params, :item_id, item_id) == item_id do
+        bids = Map.update(sim.bids, item_id, %{name => price}, &Map.put(&1, name, price))
+        {:ok, %Demand{sim | bids: bids}}
+      else
+        {:error, :item_changed}
+      end
     end
 
     def update(%Demand{step: :sim}, :bid, _params), do: {:error, :invalid_price}

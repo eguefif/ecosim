@@ -92,6 +92,16 @@ defmodule Ecosim.DemandTest do
       assert {:error, :invalid_price} = Sim.update(sim, :bid, %{participant: "Alice", price: "3"})
     end
 
+    test "a bid for an item that is no longer current is rejected" do
+      sim = started(["Coffee", "Book"])
+      assert {:ok, _} = Sim.update(sim, :bid, %{participant: "Alice", price: 1, item_id: 1})
+
+      sim = update!(sim, :next_item)
+
+      assert {:error, :item_changed} =
+               Sim.update(sim, :bid, %{participant: "Alice", price: 1, item_id: 1})
+    end
+
     test "item navigation and bids are only allowed in the sim step" do
       sim = with_items(["Coffee"])
       assert {:error, :not_in_sim} = Sim.update(sim, :next_item, %{})

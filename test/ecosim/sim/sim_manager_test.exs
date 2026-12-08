@@ -55,9 +55,10 @@ defmodule Ecosim.Sim.SimManagerTest do
       assert %{items: [%{name: "Coffee"}]} = SimManager.info(sim)
     end
 
-    test "route_path/1 points to the demand LiveView" do
-      assert new_sim() |> SimManager.set_sim(:demand) |> SimManager.route_path() ==
-               "/sim/demand/1"
+    test "route_path/1,2 point to the demand LiveViews" do
+      sim = SimManager.set_sim(new_sim(), :demand)
+      assert SimManager.route_path(sim) == "/sim/demand/1"
+      assert SimManager.route_path(sim, "Jean Paul") == "/sim/join-demand/1?name=Jean+Paul"
     end
   end
 
