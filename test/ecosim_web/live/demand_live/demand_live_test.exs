@@ -115,6 +115,7 @@ defmodule EcosimWeb.DemandLive.DemandLiveTest do
       view |> element("#next-item-btn") |> render_click()
       view |> element("#show-results-btn") |> render_click()
 
+      assert has_element?(view, "#download-bids[download='demand-bids.csv']")
       assert has_element?(view, "#demand-chart-all")
       assert has_element?(view, "#demand-chart-1")
       assert has_element?(view, "#demand-chart-2-empty")

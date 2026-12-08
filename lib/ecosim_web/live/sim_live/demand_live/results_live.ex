@@ -1,13 +1,14 @@
 defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
   @moduledoc """
-  Result step of the demand simulation: the demand curve of every item, and
-  the raw bids with each item's demand schedule.
+  Result step of the demand simulation: the demand curve of every item,
+  the raw bids with each item's demand schedule, and a CSV download of the bids.
 
   The parent LiveView must handle the `click-tab` and `restart-sim` events.
   """
 
   use EcosimWeb, :html
 
+  alias Ecosim.Sim.Demand.BidsFile
   alias EcosimWeb.ChartsLive.LineChartLive
   alias EcosimWeb.SimLive.DemandLive.Price
 
@@ -17,7 +18,16 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
   def result(assigns) do
     ~H"""
     <div id="demand-results" class="flex flex-col gap-4">
-      <div class="flex justify-end">
+      <div class="flex flex-wrap justify-end gap-2">
+        <a
+          id="download-bids"
+          href={"data:text/csv;charset=utf-8;base64," <> Base.encode64(BidsFile.encode(@info.items))}
+          download="demand-bids.csv"
+          class="btn btn-secondary btn-sm transition hover:-translate-y-0.5"
+        >
+          <.icon name="hero-arrow-down-tray" class="size-4" />
+          {gettext("Download CSV")}
+        </a>
         <button
           id="restart-sim"
           class="btn btn-warning btn-sm transition hover:-translate-y-0.5"
