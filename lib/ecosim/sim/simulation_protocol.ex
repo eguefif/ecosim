@@ -1,5 +1,5 @@
 defprotocol Ecosim.Sim.SimulationProtocol do
-  @type t() :: Ecosim.Sim.Market.t()
+  @type t() :: Ecosim.Sim.Market.t() | Ecosim.Sim.Demand.t()
 
   @spec update(t(), atom(), map()) :: {:ok, t()} | {:error, term}
   def update(sim, command, params)

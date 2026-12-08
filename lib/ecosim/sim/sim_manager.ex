@@ -64,10 +64,13 @@ defmodule Ecosim.Sim.SimManager do
     }
   end
 
-  @doc """
-  Set the simulation type (e.g. `:market`).
+  @sim_types %{"market" => :market, "demand" => :demand}
 
-  `sim_type` can be an atom or a string; a string is converted to an atom.
+  @doc """
+  Set the simulation type: `:market` or `:demand`.
+
+  `sim_type` can be an atom or a string. A string comes from the client, so it
+  is matched against the known types instead of being converted to an atom.
   """
   @spec set_sim(t(), atom() | String.t()) :: t()
   def set_sim(%__MODULE__{} = sim, sim_type) when is_atom(sim_type) do
@@ -77,12 +80,10 @@ defmodule Ecosim.Sim.SimManager do
     }
   end
 
-  def set_sim(%__MODULE__{} = sim, sim_type) when is_binary(sim_type) do
-    sim_type = String.to_atom(sim_type)
-
+  def set_sim(%__MODULE__{} = sim, sim_type) when is_map_key(@sim_types, sim_type) do
     %__MODULE__{
       sim
-      | type: sim_type
+      | type: Map.fetch!(@sim_types, sim_type)
     }
   end
 
@@ -317,7 +318,7 @@ defmodule Ecosim.Sim.SimManager do
   end
 
   @doc """
-  Call the simulation info function.
+  Call the simulation info function and add the current `participants` to it.
 
   Until `create_simulation/1` has been called, returns `%{step: :preparation}`
   so participants who join early see the waiting screen.
@@ -326,14 +327,18 @@ defmodule Ecosim.Sim.SimManager do
   def info(%__MODULE__{sim_state: nil}), do: %{step: :preparation}
 
   def info(%__MODULE__{} = sim) do
-    Ecosim.Sim.SimulationProtocol.info(sim.sim_state)
+    sim.sim_state
+    |> Ecosim.Sim.SimulationProtocol.info()
+    |> Map.put(:participants, sim.participants)
   end
 
   @doc """
   Build `sim_state` from the simulation type and participants.
 
-  Only the `:market` type is supported: its participants are split into buyers
-  and sellers by `Ecosim.Sim.Market.new/2`, with market model 1.
+  - `:market`: the participants are split into buyers and sellers by
+    `Ecosim.Sim.Market.new/2`, with market model 1.
+  - `:demand`: an `Ecosim.Sim.Demand` without items. It does not store the
+    participants: `info/1` adds them.
   """
   @spec create_simulation(t()) :: t()
   def create_simulation(%__MODULE__{participants: participants, type: :market} = sim) do
@@ -343,12 +348,18 @@ defmodule Ecosim.Sim.SimManager do
     }
   end
 
+  def create_simulation(%__MODULE__{type: :demand} = sim) do
+    %__MODULE__{sim | sim_state: Ecosim.Sim.Demand.new()}
+  end
+
   @doc """
   Return the path of the LiveView that runs the simulation, e.g.
-  `"/sim/market/42"` for a market simulation with id `42`.
+  `"/sim/market/42"` for a market simulation with id `42`, or
+  `"/sim/demand/42"` for a demand simulation.
 
-  When `participant_name` is given, it is added as a URL-encoded `name`
-  query param, e.g. `"/sim/market/42?name=Jean+Paul"`.
+  When `participant_name` is given, return the path a participant uses to join
+  the simulation, with the name as a URL-encoded `name` query param, e.g.
+  `"/sim/join-market/42?name=Jean+Paul"`.
   """
   @spec route_path(t()) :: String.t()
   @spec route_path(t(), String.t()) :: String.t()
