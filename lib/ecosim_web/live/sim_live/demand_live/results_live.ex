@@ -8,6 +8,7 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
 
   use EcosimWeb, :html
 
+  alias Ecosim.Sim.Demand
   alias Ecosim.Sim.Demand.BidsFile
   alias EcosimWeb.ChartsLive.LineChartLive
   alias EcosimWeb.SimLive.DemandLive.Price
@@ -122,6 +123,8 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
               <tr>
                 <th>{gettext("Participant")}</th>
                 <th :for={item <- @info.items} class="text-right">{item.name}</th>
+                <th class="text-right">{gettext("Total")}</th>
+                <th class="text-right">{gettext("Budget")}</th>
               </tr>
             </thead>
             <tbody>
@@ -129,6 +132,12 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
                 <td>{name}</td>
                 <td :for={item <- @info.items} class="text-right tabular-nums">
                   {item.bids |> Map.get(name) |> Price.format()}
+                </td>
+                <td class="text-right font-medium tabular-nums">
+                  {@info.spent |> Map.get(name, 0) |> Price.format()}
+                </td>
+                <td class="text-right tabular-nums opacity-70">
+                  {@info |> Demand.budget(name) |> Price.format()}
                 </td>
               </tr>
             </tbody>
@@ -138,6 +147,8 @@ defmodule EcosimWeb.SimLive.DemandLive.ResultsLive do
                 <td :for={item <- @info.items} class="text-right font-medium tabular-nums">
                   {stat(item.stats, key)}
                 </td>
+                <td></td>
+                <td></td>
               </tr>
             </tfoot>
           </table>

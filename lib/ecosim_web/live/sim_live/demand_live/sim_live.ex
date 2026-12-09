@@ -147,7 +147,12 @@ defmodule EcosimWeb.SimLive.DemandLive.SimLive do
         class="flex items-center gap-2"
       >
         <.input type="hidden" name="participant" id={"teacher-bid-participant-#{index}"} value={name} />
-        <span class="w-28 truncate font-medium">{name}</span>
+        <div class="flex w-28 flex-col">
+          <span class="truncate font-medium">{name}</span>
+          <span id={"teacher-bid-available-#{index}"} class="text-xs opacity-60 tabular-nums">
+            {gettext("max %{price}", price: Price.format(Demand.available_budget(@info, name)))}
+          </span>
+        </div>
         <div class="w-24">
           <.input
             type="text"

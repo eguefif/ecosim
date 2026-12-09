@@ -68,6 +68,28 @@ defmodule EcosimWeb.DemandLive.JoinDemandSimLiveTest do
     assert has_element?(view, "#bid-form input[name='bid[price]'][value='4']")
   end
 
+  test "the participant sees their budget and cannot go over it", %{view: view, sim_id: sim_id} do
+    :ok = SimServer.set_participants(sim_id, ["Alice"])
+    {:ok, _} = SimServer.update(sim_id, :set_budget, %{participant: "Alice", budget: 10})
+    {:ok, _} = SimServer.update(sim_id, :step_forward)
+
+    assert has_element?(view, "#my-budget", "10")
+    assert has_element?(view, "#available-budget", "10")
+
+    bid(view, "6")
+    {:ok, _} = SimServer.update(sim_id, :next_item)
+    assert has_element?(view, "#available-budget", "4")
+
+    bid(view, "5")
+    assert has_element?(view, "#bid-form", "more than you can spend on this item (4)")
+    assert %{current_bids: bids} = SimServer.info(sim_id)
+    assert bids == %{}
+
+    bid(view, "4")
+    assert has_element?(view, "#my-bid", "4")
+    assert has_element?(view, "#available-budget", "4")
+  end
+
   test "the results and the end of the simulation are shown", %{view: view, sim_id: sim_id} do
     {:ok, _} = SimServer.update(sim_id, :step_forward)
     {:ok, _} = SimServer.update(sim_id, :step_forward)

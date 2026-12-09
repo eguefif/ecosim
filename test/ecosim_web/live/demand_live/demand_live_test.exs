@@ -177,6 +177,15 @@ defmodule EcosimWeb.DemandLive.DemandLiveTest do
       view |> form("#teacher-bid-form-1", %{participant: "Bruno", price: "-3"}) |> render_submit()
       assert has_element?(view, "#flash-error")
       assert has_element?(view, "#bid-count", "1")
+
+      assert has_element?(view, "#teacher-bid-available-0", "max 100")
+
+      view
+      |> form("#teacher-bid-form-1", %{participant: "Bruno", price: "101"})
+      |> render_submit()
+
+      assert has_element?(view, "#flash-error", "over their budget")
+      assert has_element?(view, "#bid-count", "1")
     end
   end
 
@@ -196,6 +205,8 @@ defmodule EcosimWeb.DemandLive.DemandLiveTest do
 
       view |> element("input[phx-value-tab='raw']") |> render_click()
       assert has_element?(view, "#raw-bids-table td", "Alice")
+      assert has_element?(view, "#raw-bids-table th", "Budget")
+      assert has_element?(view, "#raw-bids-table td", "100")
       assert has_element?(view, "#schedule-1 td", "3")
     end
 

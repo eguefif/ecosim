@@ -9,6 +9,7 @@ defmodule EcosimWeb.SimLive.DemandLive.JoinDemandSimLive do
 
   use EcosimWeb, :live_view
 
+  alias Ecosim.Sim.Demand
   alias Ecosim.Sim.SimServer
   alias EcosimWeb.SimLive.DemandLive.Price
   alias Phoenix.LiveView.JS
@@ -29,6 +30,8 @@ defmodule EcosimWeb.SimLive.DemandLive.JoinDemandSimLive do
           info={@info}
           bid_form={@bid_form}
           my_bid={Map.get(@info.current_bids, @name)}
+          budget={Demand.budget(@info, @name)}
+          available={Demand.available_budget(@info, @name)}
         />
         <.message_screen :if={@status == :results} id="results-screen" icon="hero-chart-bar">
           {gettext("Thank you! The teacher is showing the demand curves.")}
@@ -77,6 +80,8 @@ defmodule EcosimWeb.SimLive.DemandLive.JoinDemandSimLive do
   attr :info, :map, required: true
   attr :bid_form, Phoenix.HTML.Form, required: true
   attr :my_bid, :any, required: true
+  attr :budget, :any, required: true, doc: "the participant's budget"
+  attr :available, :any, required: true, doc: "what the participant can bid on this item"
 
   defp bid_screen(assigns) do
     ~H"""
@@ -94,6 +99,22 @@ defmodule EcosimWeb.SimLive.DemandLive.JoinDemandSimLive do
           )}
         </span>
         <h2 id="current-item" class="text-3xl font-bold">{@info.current_item.name}</h2>
+
+        <div id="my-budget" class="grid grid-cols-2 gap-2 text-center">
+          <div class="rounded-lg bg-base-200 p-2">
+            <div class="text-xs opacity-60">{gettext("Your budget")}</div>
+            <div class="text-xl font-bold tabular-nums">{Price.format(@budget)}</div>
+          </div>
+          <div class={[
+            "rounded-lg p-2 transition-colors duration-300",
+            if(@available > 0, do: "bg-primary/10", else: "bg-warning/20")
+          ]}>
+            <div class="text-xs opacity-60">{gettext("Available for this item")}</div>
+            <div id="available-budget" class="text-xl font-bold tabular-nums">
+              {Price.format(@available)}
+            </div>
+          </div>
+        </div>
         <p class="text-sm opacity-70">
           {gettext("What is the maximum price you are willing to pay for it?")}
         </p>
@@ -215,6 +236,19 @@ defmodule EcosimWeb.SimLive.DemandLive.JoinDemandSimLive do
       :error ->
         errors = [price: {gettext("Enter a price of 0 or more."), []}]
         {:noreply, assign(socket, :bid_form, to_form(params, as: :bid, errors: errors))}
+
+      {:error, :over_budget} ->
+        info = SimServer.info(sim_id)
+
+        message =
+          gettext("That is more than you can spend on this item (%{available}).",
+            available: info |> Demand.available_budget(name) |> Price.format()
+          )
+
+        {:noreply,
+         socket
+         |> assign_info(info)
+         |> assign(:bid_form, to_form(params, as: :bid, errors: [price: {message, []}]))}
 
       {:error, :item_changed} ->
         {:noreply,
