@@ -113,7 +113,7 @@ defmodule EcosimWeb.SimLive.DemandLive.SimLive do
     ~H"""
     <div id="participants-status" class="flex flex-wrap justify-center gap-2">
       <span
-        :for={name <- @info.participants}
+        :for={{name, index} <- Enum.with_index(@info.participants)}
         class={[
           "badge gap-1 transition-colors duration-300",
           if(Map.has_key?(@info.current_bids, name),
@@ -127,6 +127,9 @@ defmodule EcosimWeb.SimLive.DemandLive.SimLive do
           class="size-3"
         />
         {name}
+        <span id={"remaining-#{index}"} class="tabular-nums opacity-70">
+          · {remaining_text(@info, name)}
+        </span>
       </span>
     </div>
     """
@@ -149,8 +152,8 @@ defmodule EcosimWeb.SimLive.DemandLive.SimLive do
         <.input type="hidden" name="participant" id={"teacher-bid-participant-#{index}"} value={name} />
         <div class="flex w-28 flex-col">
           <span class="truncate font-medium">{name}</span>
-          <span id={"teacher-bid-available-#{index}"} class="text-xs opacity-60 tabular-nums">
-            {gettext("max %{price}", price: Price.format(Demand.available_budget(@info, name)))}
+          <span id={"teacher-bid-remaining-#{index}"} class="text-xs opacity-60 tabular-nums">
+            {remaining_text(@info, name)}
           </span>
         </div>
         <div class="w-24">
@@ -175,6 +178,10 @@ defmodule EcosimWeb.SimLive.DemandLive.SimLive do
       </form>
     </div>
     """
+  end
+
+  defp remaining_text(info, name) do
+    gettext("%{price} left", price: Price.format(Demand.remaining_budget(info, name)))
   end
 
   defp format_bid(nil), do: ""

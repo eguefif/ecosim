@@ -133,6 +133,15 @@ defmodule Ecosim.Sim.Demand do
     do: Map.get(budgets, name, default)
 
   @doc """
+  Return what participant `name` has left from a `:sim` or `:result` info:
+  their budget minus all their bids, the current item's included.
+  """
+  @spec remaining_budget(map(), String.t()) :: price()
+  def remaining_budget(%{spent: spent} = info, name) do
+    budget(info, name) - Map.get(spent, name, 0)
+  end
+
+  @doc """
   Return how much participant `name` can bid on the current item, from a
   `:sim` info: their budget minus their bids on the other items. Their bid on
   the current item is not counted, since a new bid replaces it.

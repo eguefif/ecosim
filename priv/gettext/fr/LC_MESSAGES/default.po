@@ -965,7 +965,7 @@ msgstr "Supprimer toutes les offres et recommencer au premier article ?"
 msgid "Run again"
 msgstr "Recommencer"
 
-#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:171
+#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:174
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Enregistrer"
@@ -1198,12 +1198,12 @@ msgstr "Votre budget"
 msgid "for everyone, late joiners included"
 msgstr "pour tous, y compris les retardataires"
 
-#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:153
-#, elixir-autogen, elixir-format
-msgid "max %{price}"
-msgstr "max %{price}"
-
 #: lib/ecosim_web/live/sim_live/demand_live/preparation_live.ex:195
 #, elixir-autogen, elixir-format
 msgid "not connected"
 msgstr "non connecté"
+
+#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:184
+#, elixir-autogen, elixir-format
+msgid "%{price} left"
+msgstr "reste %{price}"

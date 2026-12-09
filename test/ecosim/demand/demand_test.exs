@@ -186,10 +186,12 @@ defmodule Ecosim.DemandTest do
       sim = update!(sim, :next_item)
       assert %{spent: %{"Alice" => 6}} = info = Sim.info(sim)
       assert Demand.available_budget(info, "Alice") == 4
+      assert Demand.remaining_budget(info, "Alice") == 4
       assert {:error, :over_budget} = Sim.update(sim, :bid, %{participant: "Alice", price: 5})
 
       sim = bid(sim, "Alice", 4)
       assert %{spent: %{"Alice" => 10}} = Sim.info(sim)
+      assert sim |> Sim.info() |> Demand.remaining_budget("Alice") == 0
 
       # Back on the first item, the bid there can be replaced within the budget.
       sim = update!(sim, :previous_item)

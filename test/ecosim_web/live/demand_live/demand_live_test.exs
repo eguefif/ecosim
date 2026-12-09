@@ -145,6 +145,8 @@ defmodule EcosimWeb.DemandLive.DemandLiveTest do
 
       {:ok, _} = SimServer.update(sim_id, :bid, %{participant: "Alice", price: 3})
       assert has_element?(view, "#bid-count", "1")
+      assert has_element?(view, "#participants-status #remaining-0", "97 left")
+      assert has_element?(view, "#participants-status #remaining-1", "100 left")
       assert has_element?(view, "#bid-count", "/ 2")
       assert has_element?(view, "#bid-progress[value='1']")
     end
@@ -178,7 +180,9 @@ defmodule EcosimWeb.DemandLive.DemandLiveTest do
       assert has_element?(view, "#flash-error")
       assert has_element?(view, "#bid-count", "1")
 
-      assert has_element?(view, "#teacher-bid-available-0", "max 100")
+      # Alice bid 2.5 on this item, so 97.5 of her 100 are left.
+      assert has_element?(view, "#teacher-bid-remaining-0", "97.5 left")
+      assert has_element?(view, "#teacher-bid-remaining-1", "100 left")
 
       view
       |> form("#teacher-bid-form-1", %{participant: "Bruno", price: "101"})

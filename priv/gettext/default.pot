@@ -965,7 +965,7 @@ msgstr ""
 msgid "Run again"
 msgstr ""
 
-#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:171
+#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:174
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr ""
@@ -1198,12 +1198,12 @@ msgstr ""
 msgid "for everyone, late joiners included"
 msgstr ""
 
-#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:153
-#, elixir-autogen, elixir-format
-msgid "max %{price}"
-msgstr ""
-
 #: lib/ecosim_web/live/sim_live/demand_live/preparation_live.ex:195
 #, elixir-autogen, elixir-format
 msgid "not connected"
+msgstr ""
+
+#: lib/ecosim_web/live/sim_live/demand_live/sim_live.ex:184
+#, elixir-autogen, elixir-format
+msgid "%{price} left"
 msgstr ""
