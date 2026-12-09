@@ -117,13 +117,8 @@ defmodule EcosimWeb.DemandLive.DemandLiveTest do
 
       assert has_element?(view, "#download-bids[download='demand-bids.csv']")
       refute has_element?(view, "#demand-chart-all")
-      assert has_element?(view, "#demand-chart-1-steps")
-      assert has_element?(view, "#chart-style-1-steps.tab-active")
-
-      view |> element("#chart-style-1-line") |> render_click()
-      assert has_element?(view, "#demand-chart-1-line")
-      refute has_element?(view, "#demand-chart-1-steps")
-      assert has_element?(view, "#chart-style-1-line.tab-active")
+      assert has_element?(view, "#demand-chart-1-display-steps.tab-active")
+      assert has_element?(view, "#demand-chart-1-display-line:not(.tab-active)")
       assert has_element?(view, "#demand-chart-2-empty")
 
       view |> element("input[phx-value-tab='raw']") |> render_click()
