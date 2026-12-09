@@ -9,19 +9,31 @@ defmodule Ecosim.Sim.Demand do
   the teacher moves to the next item when enough bids are in. In the `:result`
   step, the bids of each item are turned into a demand curve.
 
+  Each participant has a budget: the sum of their bids on every item cannot
+  exceed it. The teacher sets a default budget for everyone and can change it
+  for some participants, by name, in the `:preparation` step. A participant
+  who joins later gets the default budget. The items and budgets together are
+  the simulation's setup, which can be saved and loaded again (see
+  `Ecosim.Sim.Demand.SetupFile`).
+
   The participants are not stored here: they belong to `Ecosim.Sim.SimManager`,
   which adds them to the info as `participants` (see
   `Ecosim.Sim.SimManager.info/1`). Use `current_bids_count/1` on that info to
-  count the bids of the participants still in the simulation.
+  count the bids of the participants still in the simulation, and
+  `budget/2` and `available_budget/2` for a participant's budget.
 
   It is driven through `Ecosim.Sim.SimulationProtocol`.
   """
+
+  @default_budget 100
 
   defstruct items: [],
             bids: %{},
             current_item_index: 0,
             step: :preparation,
-            next_item_id: 1
+            next_item_id: 1,
+            default_budget: @default_budget,
+            budgets: %{}
 
   @typedoc "An item participants bid on."
   @type item() :: %{id: pos_integer(), name: String.t()}
@@ -33,13 +45,21 @@ defmodule Ecosim.Sim.Demand do
 
   @type step() :: :preparation | :sim | :result
 
+  @typedoc "Budgets that differ from the default one, by participant name."
+  @type budgets() :: %{String.t() => price()}
+
   @type t() :: %__MODULE__{
           items: [item()],
           bids: bids(),
           current_item_index: non_neg_integer(),
           step: step(),
-          next_item_id: pos_integer()
+          next_item_id: pos_integer(),
+          default_budget: price(),
+          budgets: budgets()
         }
+
+  @typedoc "What a setup holds: the item names, in order, and the budgets."
+  @type setup() :: %{items: [String.t()], default_budget: price(), budgets: budgets()}
 
   @typedoc "Commands accepted by `Ecosim.Sim.SimulationProtocol.update/3`."
   @type command() ::
@@ -51,6 +71,9 @@ defmodule Ecosim.Sim.Demand do
           | :previous_item
           | :bid
           | :restart_sim
+          | :set_default_budget
+          | :set_budget
+          | :load_setup
 
   @typedoc "A point of a plot."
   @type point() :: %{x: number(), y: number()}
@@ -71,6 +94,13 @@ defmodule Ecosim.Sim.Demand do
           stats: %{count: non_neg_integer(), min: price(), max: price(), mean: float()} | nil
         }
 
+  @typedoc "Budget info, in every step. `spent` is the sum of each participant's bids."
+  @type budget_info() :: %{
+          default_budget: price(),
+          budgets: budgets(),
+          spent: %{String.t() => price()}
+        }
+
   @type preparation_info() :: %{step: :preparation, items: [item()]}
 
   @type sim_info() :: %{
@@ -89,6 +119,36 @@ defmodule Ecosim.Sim.Demand do
   """
   @spec new() :: t()
   def new, do: %__MODULE__{}
+
+  @doc "The default budget of a new simulation."
+  @spec default_budget() :: price()
+  def default_budget, do: @default_budget
+
+  @doc """
+  Return the budget of participant `name` from a simulation info: their own
+  budget if the teacher set one, the default budget otherwise.
+  """
+  @spec budget(budget_info() | t(), String.t()) :: price()
+  def budget(%{budgets: budgets, default_budget: default}, name),
+    do: Map.get(budgets, name, default)
+
+  @doc """
+  Return how much participant `name` can bid on the current item, from a
+  `:sim` info: their budget minus their bids on the other items. Their bid on
+  the current item is not counted, since a new bid replaces it.
+  """
+  @spec available_budget(map(), String.t()) :: price()
+  def available_budget(%{spent: spent, current_bids: current_bids} = info, name) do
+    budget(info, name) - Map.get(spent, name, 0) + Map.get(current_bids, name, 0)
+  end
+
+  @doc """
+  Return the setup of a simulation info: the item names and the budgets.
+  """
+  @spec setup(map()) :: setup()
+  def setup(%{items: items, default_budget: default_budget, budgets: budgets}) do
+    %{items: Enum.map(items, & &1.name), default_budget: default_budget, budgets: budgets}
+  end
 
   @doc """
   Return the number of participants of `info` that have bid on the current
@@ -175,8 +235,17 @@ defmodule Ecosim.Sim.Demand do
       `item_id`. Set the participant's bid on the current item, replacing the
       previous one. Only in `:sim`. When `item_id` is given and is no longer
       the current item (the teacher moved on), the bid is rejected.
+      The sum of the participant's bids on every item must stay within their
+      budget.
     - `:restart_sim`: remove every bid and go back to the first item of the
-      `:sim` step. The items are kept.
+      `:sim` step. The items and budgets are kept.
+    - `:set_default_budget`: params `%{budget: budget}`. Only in
+      `:preparation`.
+    - `:set_budget`: params `%{participant: name, budget: budget}`. Give a
+      participant their own budget, or the default one again with `budget:
+      nil`. Only in `:preparation`.
+    - `:load_setup`: params `t:Ecosim.Sim.Demand.setup/0`. Replace the items
+      and budgets, and remove every bid. Only in `:preparation`.
 
     ### Errors
     - `:not_in_preparation`, `:not_in_sim`: the command is not allowed in the
@@ -185,6 +254,8 @@ defmodule Ecosim.Sim.Demand do
     - `:no_items`: `:step_forward` or `:restart_sim` without items.
     - `:invalid_price`: the price is not a number greater than or equal to 0.
     - `:item_changed`: the bid's `item_id` is not the current item.
+    - `:over_budget`: the bid would take the participant over their budget.
+    - `:invalid_budget`: the budget is not a number greater than or equal to 0.
     """
     @spec update(Demand.t(), Demand.command(), map()) :: {:ok, Demand.t()} | {:error, atom()}
     def update(%Demand{step: :preparation} = sim, :add_item, %{name: name})
@@ -213,8 +284,51 @@ defmodule Ecosim.Sim.Demand do
        }}
     end
 
-    def update(%Demand{}, command, _params) when command in [:add_item, :remove_item],
-      do: {:error, :not_in_preparation}
+    def update(%Demand{step: :preparation} = sim, :set_default_budget, %{budget: budget}) do
+      if valid_budget?(budget),
+        do: {:ok, %Demand{sim | default_budget: budget}},
+        else: {:error, :invalid_budget}
+    end
+
+    def update(%Demand{step: :preparation} = sim, :set_budget, %{participant: name, budget: nil}),
+      do: {:ok, %Demand{sim | budgets: Map.delete(sim.budgets, name)}}
+
+    def update(%Demand{step: :preparation} = sim, :set_budget, %{
+          participant: name,
+          budget: budget
+        })
+        when is_binary(name) do
+      if valid_budget?(budget),
+        do: {:ok, %Demand{sim | budgets: Map.put(sim.budgets, name, budget)}},
+        else: {:error, :invalid_budget}
+    end
+
+    def update(
+          %Demand{step: :preparation},
+          :load_setup,
+          %{items: names, default_budget: default_budget, budgets: budgets}
+        )
+        when is_list(names) and is_map(budgets) do
+      if valid_budget?(default_budget) and Enum.all?(Map.values(budgets), &valid_budget?/1) do
+        Enum.reduce_while(
+          names,
+          {:ok, %Demand{default_budget: default_budget, budgets: budgets}},
+          fn
+            name, {:ok, sim} ->
+              case update(sim, :add_item, %{name: name}) do
+                {:ok, sim} -> {:cont, {:ok, sim}}
+                error -> {:halt, error}
+              end
+          end
+        )
+      else
+        {:error, :invalid_budget}
+      end
+    end
+
+    def update(%Demand{}, command, _params)
+        when command in [:add_item, :remove_item, :set_default_budget, :set_budget, :load_setup],
+        do: {:error, :not_in_preparation}
 
     def update(%Demand{step: :preparation, items: []}, :step_forward, _params),
       do: {:error, :no_items}
@@ -248,11 +362,16 @@ defmodule Ecosim.Sim.Demand do
         when is_binary(name) and is_number(price) and price >= 0 do
       %{id: item_id} = current_item(sim)
 
-      if Map.get(params, :item_id, item_id) == item_id do
-        bids = Map.update(sim.bids, item_id, %{name => price}, &Map.put(&1, name, price))
-        {:ok, %Demand{sim | bids: bids}}
-      else
-        {:error, :item_changed}
+      cond do
+        Map.get(params, :item_id, item_id) != item_id ->
+          {:error, :item_changed}
+
+        price > available_budget(sim, name) ->
+          {:error, :over_budget}
+
+        true ->
+          bids = Map.update(sim.bids, item_id, %{name => price}, &Map.put(&1, name, price))
+          {:ok, %Demand{sim | bids: bids}}
       end
     end
 
@@ -269,6 +388,8 @@ defmodule Ecosim.Sim.Demand do
     @doc """
     Return information on the simulation, adapted to its step:
 
+    Every step also has the budgets (`t:Ecosim.Sim.Demand.budget_info/0`).
+
     - `:preparation`: the items.
     - `:sim`: the items, the current item with its position, and the bids on
       the current item (`current_bids`, by participant name).
@@ -277,11 +398,13 @@ defmodule Ecosim.Sim.Demand do
       statistics (`nil` without bids).
     """
     @spec info(Demand.t()) :: Demand.preparation_info() | Demand.sim_info() | Demand.result_info()
-    def info(%Demand{step: :preparation} = sim) do
+    def info(%Demand{} = sim), do: sim |> step_info() |> Map.merge(budget_info(sim))
+
+    defp step_info(%Demand{step: :preparation} = sim) do
       %{step: :preparation, items: sim.items}
     end
 
-    def info(%Demand{step: :sim} = sim) do
+    defp step_info(%Demand{step: :sim} = sim) do
       item = current_item(sim)
 
       %{
@@ -294,9 +417,39 @@ defmodule Ecosim.Sim.Demand do
       }
     end
 
-    def info(%Demand{step: :result} = sim) do
+    defp step_info(%Demand{step: :result} = sim) do
       %{step: :result, items: Enum.map(sim.items, &item_result(sim, &1))}
     end
+
+    defp budget_info(%Demand{} = sim) do
+      %{default_budget: sim.default_budget, budgets: sim.budgets, spent: spent(sim)}
+    end
+
+    # The sum of each participant's bids on every item.
+    defp spent(%Demand{} = sim) do
+      sim.bids
+      |> Map.values()
+      |> Enum.flat_map(&Map.to_list/1)
+      |> Enum.reduce(%{}, fn {name, price}, spent ->
+        Map.update(spent, name, price, &(&1 + price))
+      end)
+    end
+
+    # What `name` can bid on the current item: their budget minus their bids
+    # on the other items.
+    defp available_budget(%Demand{} = sim, name) do
+      %{id: item_id} = current_item(sim)
+
+      spent_elsewhere =
+        sim.bids
+        |> Enum.reject(fn {id, _bids} -> id == item_id end)
+        |> Enum.map(fn {_id, bids} -> Map.get(bids, name, 0) end)
+        |> Enum.sum()
+
+      Demand.budget(sim, name) - spent_elsewhere
+    end
+
+    defp valid_budget?(budget), do: is_number(budget) and budget >= 0
 
     @spec current_item(Demand.t()) :: Demand.item()
     defp current_item(%Demand{} = sim), do: Enum.at(sim.items, sim.current_item_index)
@@ -328,7 +481,8 @@ defmodule Ecosim.Sim.Demand do
 
     @doc """
     In the `:sim` step, a bot that has not bid on the current item bids a
-    random price between 1 and 20. Otherwise it skips its turn.
+    random price between 1 and 20, within what is left of its budget.
+    Otherwise it skips its turn.
     """
     @spec bot_action(Demand.t(), String.t()) :: {:ok, :bid, map()} | :skip
     def bot_action(%Demand{step: :sim} = sim, bot_name) do
@@ -337,7 +491,8 @@ defmodule Ecosim.Sim.Demand do
       if Map.has_key?(Map.get(sim.bids, item_id, %{}), bot_name) do
         :skip
       else
-        {:ok, :bid, %{participant: bot_name, price: Enum.random(1..20)}}
+        price = min(Enum.random(1..20), max(available_budget(sim, bot_name), 0))
+        {:ok, :bid, %{participant: bot_name, price: price}}
       end
     end
 

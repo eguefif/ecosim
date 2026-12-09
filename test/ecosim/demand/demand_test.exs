@@ -137,6 +137,113 @@ defmodule Ecosim.DemandTest do
     end
   end
 
+  describe "budgets" do
+    test "a new simulation has the default budget and no override" do
+      assert %{default_budget: 100, budgets: budgets, spent: spent} = Sim.info(Demand.new())
+      assert budgets == %{} and spent == %{}
+    end
+
+    test "the teacher sets the default budget and overrides it per participant" do
+      sim =
+        Demand.new()
+        |> update!(:set_default_budget, %{budget: 50})
+        |> update!(:set_budget, %{participant: "Alice", budget: 80})
+        |> update!(:set_budget, %{participant: "Bruno", budget: 0})
+
+      info = Sim.info(sim)
+      assert Demand.budget(info, "Alice") == 80
+      assert Demand.budget(info, "Bruno") == 0
+      assert Demand.budget(info, "Late joiner") == 50
+
+      sim = update!(sim, :set_budget, %{participant: "Alice", budget: nil})
+      assert sim |> Sim.info() |> Demand.budget("Alice") == 50
+    end
+
+    test "budgets must be numbers of 0 or more and only change in preparation" do
+      assert {:error, :invalid_budget} =
+               Sim.update(Demand.new(), :set_default_budget, %{budget: -1})
+
+      assert {:error, :invalid_budget} =
+               Sim.update(Demand.new(), :set_budget, %{participant: "Alice", budget: "10"})
+
+      sim = started(["Coffee"])
+      assert {:error, :not_in_preparation} = Sim.update(sim, :set_default_budget, %{budget: 10})
+
+      assert {:error, :not_in_preparation} =
+               Sim.update(sim, :set_budget, %{participant: "Alice", budget: 10})
+    end
+
+    test "the sum of a participant's bids cannot exceed their budget" do
+      sim =
+        ["Coffee", "Book"]
+        |> with_items()
+        |> update!(:set_default_budget, %{budget: 10})
+        |> update!(:step_forward)
+        |> bid("Alice", 6)
+
+      assert {:error, :over_budget} = Sim.update(sim, :bid, %{participant: "Alice", price: 11})
+
+      sim = update!(sim, :next_item)
+      assert %{spent: %{"Alice" => 6}} = info = Sim.info(sim)
+      assert Demand.available_budget(info, "Alice") == 4
+      assert {:error, :over_budget} = Sim.update(sim, :bid, %{participant: "Alice", price: 5})
+
+      sim = bid(sim, "Alice", 4)
+      assert %{spent: %{"Alice" => 10}} = Sim.info(sim)
+
+      # Back on the first item, the bid there can be replaced within the budget.
+      sim = update!(sim, :previous_item)
+      assert sim |> Sim.info() |> Demand.available_budget("Alice") == 6
+      assert {:ok, _} = Sim.update(sim, :bid, %{participant: "Alice", price: 6})
+      assert {:error, :over_budget} = Sim.update(sim, :bid, %{participant: "Alice", price: 7})
+    end
+
+    test "load_setup replaces the items and budgets and removes the bids" do
+      sim = started(["Coffee"]) |> bid("Alice", 3) |> update!(:step_back)
+
+      sim =
+        update!(sim, :load_setup, %{
+          items: ["Tea", "Book"],
+          default_budget: 30,
+          budgets: %{"Alice" => 40}
+        })
+
+      assert %{items: [%{id: 1, name: "Tea"}, %{id: 2, name: "Book"}], default_budget: 30} =
+               info = Sim.info(sim)
+
+      assert info.budgets == %{"Alice" => 40}
+      assert info.spent == %{}
+
+      assert Demand.setup(info) == %{
+               items: ["Tea", "Book"],
+               default_budget: 30,
+               budgets: %{"Alice" => 40}
+             }
+    end
+
+    test "load_setup rejects invalid setups and only works in preparation" do
+      setup = %{items: ["Tea", "tea"], default_budget: 30, budgets: %{}}
+      assert {:error, :duplicate_item} = Sim.update(Demand.new(), :load_setup, setup)
+
+      assert {:error, :invalid_budget} =
+               Sim.update(Demand.new(), :load_setup, %{setup | items: ["Tea"], default_budget: -5})
+
+      assert {:error, :not_in_preparation} =
+               Sim.update(started(["Coffee"]), :load_setup, %{setup | items: ["Tea"]})
+    end
+
+    test "restart_sim keeps the budgets" do
+      sim =
+        ["Coffee"]
+        |> with_items()
+        |> update!(:set_budget, %{participant: "Alice", budget: 7})
+        |> update!(:step_forward)
+        |> update!(:restart_sim)
+
+      assert %{budgets: %{"Alice" => 7}} = Sim.info(sim)
+    end
+  end
+
   describe "current_bids_count/1" do
     test "counts only the bids of current participants" do
       info = %{current_bids: %{"Alice" => 3, "Gone" => 5}, participants: ["Alice", "Bob"]}
@@ -178,6 +285,16 @@ defmodule Ecosim.DemandTest do
       assert price in 1..20
 
       assert :skip = sim |> update!(:bid, params) |> Sim.bot_action("Bot")
+    end
+
+    test "a bot bids within what is left of its budget" do
+      sim =
+        ["Coffee"]
+        |> with_items()
+        |> update!(:set_budget, %{participant: "Bot", budget: 0})
+        |> update!(:step_forward)
+
+      assert {:ok, :bid, %{price: 0}} = Sim.bot_action(sim, "Bot")
     end
 
     test "bots skip outside the sim step" do
