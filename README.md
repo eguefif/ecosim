@@ -4,7 +4,28 @@ Ecosim is a website that provides economic simulators for high school teachers a
 
 ## TODO
 
-- [ ] Check for uniqueness in participants list
+### Bot system
+
+See the moduledocs of `Ecosim.Bot` and `Ecosim.BotServer` for the design.
+
+- [ ] Simulation protocol
+    - [x] Implement `bot_action/2` for the Market (offer, accept, ...) and unit-test it
+    - [x] Return `:stop` only for states that cannot be undone (e.g. the bot is no longer a participant), never for steps the teacher can go back from
+    - [ ] Make the test pass
+    - [ ] Refactor: if there is an offer = to the price we would offer, then take it
+        - [ ] Create a test for that
+
+- [ ] Bot server (`Ecosim.BotServer`)
+    - [ ] Tests (`start_supervised!/1`): ignores broadcasts, stops on SimServer down, stops when no simulation, stops on `:stop`
+
+- [ ] Create page
+    - [ ] The "create bots" button adds bot names (e.g. "Bot 1") to `@participants`, so they go through the uniqueness check and survive `set_participants/2`
+    - [ ] Tell the SimServer which participants are bots
+
+- [ ] Add a pause button that send a pause to everybody
+    - [ ] Will change the state of the sim to ignore all update
+    - [ ] Will disable buttons action on liveviews
+    - [ ] Bots pause by themselves: `bot_action/2` returns `:skip` while the simulation is paused
 
 ### Join Code handling
 - [ ] Monitor simulation in a Genserver that monitor simulations.

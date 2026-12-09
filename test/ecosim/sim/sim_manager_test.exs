@@ -35,6 +35,33 @@ defmodule Ecosim.Sim.SimManagerTest do
     |> Map.fetch!(:ref)
   end
 
+  describe "demand simulation" do
+    test "set_sim/2 accepts the known type names from the client" do
+      assert %{type: :demand} = SimManager.set_sim(new_sim(), "demand")
+      assert %{type: :market} = SimManager.set_sim(new_sim(), "market")
+      assert_raise FunctionClauseError, fn -> SimManager.set_sim(new_sim(), "unknown") end
+    end
+
+    test "create_simulation/1 builds a demand simulation and info/1 adds the participants" do
+      sim =
+        new_sim()
+        |> SimManager.set_sim(:demand)
+        |> join("Alice")
+        |> SimManager.create_simulation()
+
+      assert %{step: :preparation, items: [], participants: ["Alice"]} = SimManager.info(sim)
+
+      sim = SimManager.update(sim, :add_item, %{name: "Coffee"})
+      assert %{items: [%{name: "Coffee"}]} = SimManager.info(sim)
+    end
+
+    test "route_path/1,2 point to the demand LiveViews" do
+      sim = SimManager.set_sim(new_sim(), :demand)
+      assert SimManager.route_path(sim) == "/sim/demand/1"
+      assert SimManager.route_path(sim, "Jean Paul") == "/sim/join-demand/1?name=Jean+Paul"
+    end
+  end
+
   describe "remove_participant_from_ref/2" do
     test "removes the participant when its only LiveView goes down" do
       sim = new_sim() |> join("Manu")
