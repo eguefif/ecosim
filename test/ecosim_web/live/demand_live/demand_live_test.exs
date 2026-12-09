@@ -60,6 +60,79 @@ defmodule EcosimWeb.DemandLive.DemandLiveTest do
     end
   end
 
+  describe "budgets" do
+    test "the default budget applies to everyone until overridden", %{conn: conn} do
+      {view, sim_id} = start_sim(conn, :multi)
+
+      assert has_element?(view, "#default-budget[value='100']")
+      assert has_element?(view, "#budget-row-0", "Alice")
+      assert has_element?(view, "#budget-0[placeholder='100']")
+
+      view |> form("#default-budget-form", %{budget: "50"}) |> render_change()
+      assert has_element?(view, "#budget-0[placeholder='50']")
+
+      view |> form("#budget-form-0", %{participant: "Alice", budget: "80"}) |> render_change()
+      assert has_element?(view, "#budget-0[value='80']")
+      assert %{budgets: %{"Alice" => 80}, default_budget: 50} = SimServer.info(sim_id)
+
+      view |> element("#reset-budget-0") |> render_click()
+      refute has_element?(view, "#reset-budget-0")
+      assert %{budgets: budgets} = SimServer.info(sim_id)
+      assert budgets == %{}
+    end
+
+    test "an invalid budget shows an error and changes nothing", %{conn: conn} do
+      {view, sim_id} = start_sim(conn, :multi)
+
+      view |> form("#default-budget-form", %{budget: "-5"}) |> render_change()
+      assert has_element?(view, "#flash-error")
+      assert %{default_budget: 100} = SimServer.info(sim_id)
+    end
+  end
+
+  describe "setup" do
+    defp upload_setup(view, content) do
+      view
+      |> file_input("#setup-upload-form", :setup_file, [
+        %{name: "demand-setup.json", content: content, type: "application/json"}
+      ])
+      |> render_upload("demand-setup.json")
+    end
+
+    test "the setup can be downloaded", %{conn: conn} do
+      {view, _sim_id} = start_sim(conn, :multi, ["Coffee"])
+      assert has_element?(view, "#download-setup[download='demand-setup.json']")
+    end
+
+    test "loading a setup replaces the items and budgets on the page", %{conn: conn} do
+      {view, _sim_id} = start_sim(conn, :multi, ["Coffee"])
+
+      upload_setup(view, """
+      {"simulation": "demand", "items": ["Tea", "Book"], "default_budget": 30,
+       "budgets": {"Alice": 45, "Zoé": 60}}
+      """)
+
+      assert has_element?(view, "#flash-info", "2 items")
+      assert has_element?(view, "#item-1", "Tea")
+      assert has_element?(view, "#item-2", "Book")
+      refute has_element?(view, "#items", "Coffee")
+      assert has_element?(view, "#default-budget[value='30']")
+      assert has_element?(view, "#budget-0[value='45']")
+      # A name from the setup that has not joined is listed as not connected.
+      assert has_element?(view, "#budget-row-2", "Zoé")
+      assert has_element?(view, "#budget-row-2", "not connected")
+    end
+
+    test "an invalid setup file keeps the setup and shows the error", %{conn: conn} do
+      {view, _sim_id} = start_sim(conn, :multi, ["Coffee"])
+
+      upload_setup(view, ~s({"simulation": "market", "items": ["Tea"]}))
+
+      assert has_element?(view, "#flash-error", "another simulation")
+      assert has_element?(view, "#item-1", "Coffee")
+    end
+  end
+
   describe "sim" do
     test "shows the current item and counts the bids", %{conn: conn} do
       {view, sim_id} = start_sim(conn, :multi, ["Coffee", "Book"])

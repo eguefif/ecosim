@@ -8,6 +8,7 @@ defmodule EcosimWeb.SimLive.DemandLive do
 
   use EcosimWeb, :live_view
 
+  alias Ecosim.Sim.Demand.SetupFile
   alias Ecosim.Sim.SimServer
   alias EcosimWeb.SimLog
   alias EcosimWeb.SimLive.DemandLive.Price
@@ -42,6 +43,7 @@ defmodule EcosimWeb.SimLive.DemandLive do
         :if={@info.step == :preparation}
         info={@info}
         item_form={@item_form}
+        uploads={@uploads}
         join_code={@sim_id}
         mode={@mode}
       />
@@ -73,7 +75,14 @@ defmodule EcosimWeb.SimLive.DemandLive do
      |> assign(:mode, SimServer.mode(sim_id))
      |> assign(:info, SimServer.info(sim_id))
      |> assign(:result_tab, :graphs)
-     |> assign_item_form(%{"name" => ""})}
+     |> assign_item_form(%{"name" => ""})
+     |> allow_upload(:setup_file,
+       accept: ~w(.json),
+       max_entries: 1,
+       max_file_size: 100_000,
+       auto_upload: true,
+       progress: &handle_setup_progress/3
+     )}
   end
 
   defp assign_item_form(socket, params, errors \\ []) do
@@ -100,6 +109,30 @@ defmodule EcosimWeb.SimLive.DemandLive do
   def handle_event("remove-item", %{"id" => id}, socket) do
     update_sim(socket, :remove_item, %{item_id: String.to_integer(id)})
   end
+
+  def handle_event("set-default-budget", %{"budget" => budget}, socket) do
+    case Price.parse(budget) do
+      {:ok, budget} -> update_sim(socket, :set_default_budget, %{budget: budget})
+      :error -> {:noreply, put_flash(socket, :error, error_message(:invalid_budget))}
+    end
+  end
+
+  # An empty budget gives the participant the default budget again.
+  def handle_event("set-budget", %{"participant" => name, "budget" => budget}, socket) do
+    case {String.trim(budget), Price.parse(budget)} do
+      {"", _} -> update_sim(socket, :set_budget, %{participant: name, budget: nil})
+      {_, {:ok, budget}} -> update_sim(socket, :set_budget, %{participant: name, budget: budget})
+      {_, :error} -> {:noreply, put_flash(socket, :error, error_message(:invalid_budget))}
+    end
+  end
+
+  def handle_event("reset-budget", %{"participant" => name}, socket) do
+    update_sim(socket, :set_budget, %{participant: name, budget: nil})
+  end
+
+  # The setup file is uploaded automatically and loaded in
+  # handle_setup_progress/3.
+  def handle_event("validate-setup", _params, socket), do: {:noreply, socket}
 
   def handle_event("start", _params, socket), do: update_sim(socket, :step_forward)
 
@@ -143,10 +176,54 @@ defmodule EcosimWeb.SimLive.DemandLive do
     end
   end
 
+  # Load the setup file as soon as it is uploaded.
+  defp handle_setup_progress(:setup_file, entry, socket) do
+    if entry.done? do
+      content =
+        consume_uploaded_entry(socket, entry, fn %{path: path} -> {:ok, File.read!(path)} end)
+
+      with {:ok, setup} <- SetupFile.decode(content),
+           {:ok, info} <- SimServer.update(socket.assigns.sim_id, :load_setup, setup) do
+        {:noreply,
+         socket
+         |> assign(:info, info)
+         |> put_flash(
+           :info,
+           ngettext("Setup loaded: 1 item.", "Setup loaded: %{count} items.", length(info.items))
+         )}
+      else
+        {:error, reason} -> {:noreply, put_flash(socket, :error, setup_error_message(reason))}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp setup_error_message(:invalid_json),
+    do: gettext("This file is not a setup file.")
+
+  defp setup_error_message(:wrong_simulation),
+    do: gettext("This setup is for another simulation.")
+
+  defp setup_error_message(:no_items), do: gettext("The setup has no items.")
+
+  defp setup_error_message(:invalid_items),
+    do: gettext("The setup's items must be a list of names.")
+
+  defp setup_error_message(:invalid_budget),
+    do: gettext("The setup's budgets must be numbers of 0 or more.")
+
+  defp setup_error_message(reason), do: error_message(reason)
+
   defp error_message(:empty_name), do: gettext("The item needs a name.")
   defp error_message(:duplicate_item), do: gettext("This item is already in the list.")
   defp error_message(:no_items), do: gettext("Add at least one item first.")
   defp error_message(:invalid_price), do: gettext("Enter a price of 0 or more.")
+  defp error_message(:invalid_budget), do: gettext("Enter a budget of 0 or more.")
+
+  defp error_message(:over_budget),
+    do: gettext("This price would take the participant over their budget.")
+
   defp error_message(_reason), do: gettext("This action is not possible now.")
 
   # handle_info ***********************************************************
